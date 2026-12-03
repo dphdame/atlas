@@ -12,7 +12,7 @@
 
 Community programs connect families to healthcare, food, housing stability, cash assistance, and job training. When grants come up for renewal or boards review pilot outcomes, decision-makers ask one central question: **"Did the program achieve its intended impact, and what evidence supports that conclusion?"**
 
-Direct participant quotes show what services feel like on the ground, while counts show how widespread each experience actually was. When an evaluation report relies only on general summaries, readers cannot tell whether a barrier affected 3 families out of 50 or 35 families out of 50. Pairing verified verbatim quotes with exact counts closes that gap so funders see both the human reality and the operational scale.
+Direct participant quotes show what services feel like on the ground, while counts show how widespread each experience was. When an evaluation report relies only on general summaries, readers cannot tell whether a barrier affected 3 families out of 50 or 35 families out of 50. Pairing verified verbatim quotes with exact counts closes that gap so funders see both the human reality and the operational scale.
 
 ---
 
@@ -26,7 +26,7 @@ That sentence reflects real observations, yet it leaves three gaps that review c
 
 * **Scope and prevalence:** Words like *"several"* hide whether an issue was isolated or systemic, which makes resource decisions difficult.
 * **Mechanism:** General labels like *"travel barriers"* blur distinct operational causes—hourly bus schedules, transit fares, and car repairs require different fixes.
-* **Accountability:** Reviewers need to know how themes were defined, whether look-alike words or negations were checked, and whether quoted remarks are authentic participant speech rather than staff paraphrases.
+* **Accountability:** Reviewers need to know how themes were defined, whether look-alike words or negations were checked, and whether quoted remarks are authentic participant speech with staff paraphrases labeled as such.
 
 Pairing exact denominators, verified verbatim quotes, and a saved theme file resolves all three gaps at once.
 
@@ -97,9 +97,9 @@ Historically, combining discovery with measurement meant juggling separate tools
 
 ### Step A: Load Your Files and Confirm Data Type
 
-In the sidebar, **Corpus Dataset** opens on **Upload Custom Files**. Drag in your transcripts, Excel/CSV survey tables (1 row per person; any columns; pick the worksheet tab and one open-ended question column at a time), or 3-column Word focus-group notes (`Key Points | Notable Quotes | Observations`). If ATLAS detects 3-column focus-group notes, it automatically switches **Data Type** to **Group / summarized notes** (**Group Mode**).
+In the sidebar, **Corpus Dataset** opens on **Upload Custom Files**. Drag in your transcripts, Excel/CSV survey tables (1 row per person; any columns; pick the worksheet tab and one open-ended question column at a time), or 3-column Word focus-group notes (`Key Points | Notable Quotes | Observations`). If ATLAS detects 3-column focus-group notes, it switches **Data Type** to **Group / summarized notes** (**Group Mode**).
 
-Why does **Group Mode** matter? In a focus-group pilot, each file represents one room of people who hear and react to one another, and total group counts are typically small. Reporting individual-level survey error bars on small, clustered focus groups overstates statistical precision. Group Mode therefore counts `1 file = 1 focus group`, leads with a uniform **Group × Theme Grid** (`✓` / `—` plus a `Groups` column `g/G`) and a clearly labeled **Notes Volume** bar chart, and hides invalid Binomial error bars.
+Why does **Group Mode** matter? In a focus-group pilot, each file represents one room of people who hear and react to one another, and total group counts are typically small. Reporting individual-level survey error bars on small, clustered focus groups overstates statistical precision. Group Mode therefore counts `1 file = 1 focus group`, leads with a uniform **Group × Theme Grid** (`✓` / `—` plus a `Groups` column `g/G`) and a labeled **Notes Volume** bar chart, and hides invalid Binomial error bars.
 
 For open-ended Excel or CSV surveys, you can also check **Allow minor spelling typos (useful for open-ended surveys)** so 1-letter misspellings on longer theme words (such as `gorceries` or `chldcare`) are caught without editing the participant's original text.
 
@@ -117,7 +117,7 @@ Click **`Run Analysis`** once your files and themes are selected.
 
 Open **Themes & Quotes → Discover Unlisted Themes**. ATLAS defaults to deterministic **TF-IDF + NMF** clustering (classic **LDA** remains available inside collapsed **Method settings**). Each cluster shows its exclusive top keywords, its **Most representative example**, and a coverage badge telling you how many entries in that cluster matched none of your active themes (for example, **Mostly Uncoded by Active Themes**). Expand **View all N entries in Cluster K** to read every entry in the cluster.
 
-If discovery surfaces a pilot-specific topic (such as prepaid card fees or a local housing waitlist), pick that cluster under **Add a discovered cluster to your active themes**, type a clear program label, leave exact whole-word matching checked, and click **`Add Theme to Active Themes`**. ATLAS appends the new theme onto your active rules using `match_mode: exact` so short words like `car` or `fee` never spill into `career` or `feedback`.
+If discovery surfaces a pilot-specific topic (such as prepaid card fees or a local housing waitlist), pick that cluster under **Add a discovered cluster to your active themes**, type a clear program label, leave exact whole-word matching checked, and click **`Add Theme to Active Themes`**. ATLAS appends the new theme onto your active rules using `match_mode: exact` so short words like `car` or `fee` stay separate from `career` and `feedback`.
 
 ### Step D: Run the 2-Minute Spot-Check
 
@@ -133,11 +133,11 @@ Before pulling direct quotations for slides or leadership briefs, open **Coded E
 
 Where do starter themes come from, and how should an evaluation team design new ones for a fresh pilot or cohort?
 
-Starter themes in ATLAS are **transparent keyword checklists** built from standard program-evaluation outcome domains—not hidden AI categories. Every theme is a short list of everyday words participants actually use (for example, `rent`, `landlord`, `eviction`, `lease`), paired with **look-alike exclusions** (`parent`, `current`, `different`, `rental car`) so partial-word matching never miscounts unrelated words.
+Starter themes in ATLAS are **transparent keyword checklists** built from standard program-evaluation outcome domains, with every rule readable and editable in plain text. Every theme is a short list of everyday words participants use (for example, `rent`, `landlord`, `eviction`, `lease`), paired with **look-alike exclusions** (`parent`, `current`, `different`, `rental car`) so partial-word matching leaves unrelated words uncounted.
 
 When a new pilot needs custom themes, follow a four-step workflow:
 
-1. **Start from your evaluation plan, not a blank screen.** Keep the default **Core Evaluation Themes** that match your pilot's main outcome goals, and turn on any relevant **Optional Add-On Themes** for program administration or policy friction. Uncheck themes you do not intend to report if you want a cleaner summary table.
+1. **Start from your evaluation plan.** Keep the default **Core Evaluation Themes** that match your pilot's main outcome goals, and turn on any relevant **Optional Add-On Themes** for program administration or policy friction. Uncheck themes you do not intend to report if you want a cleaner summary table.
 2. **Let participants' own words reveal what is missing.** Run **Discover Unlisted Themes** on your first batch of notes or survey answers. Look first at clusters tagged **Mostly Uncoded by Active Themes**—those are real topics people talked about that your starting checklist did not measure.
 3. **Add and name the theme in-app—or author a clean `.yaml` file.**
    * *Fastest path (no file editing):* Click **Add Theme to Active Themes** inside **Discover Unlisted Themes** with exact whole-word matching checked, then click **Save active themes (.yaml)** in the sidebar to save that rule set for the rest of the study.
@@ -150,26 +150,26 @@ When a new pilot needs custom themes, follow a four-step workflow:
 
 Many commercial qualitative tools upload transcripts to external cloud servers, which can conflict with participant consent agreements or agency data policies. **ATLAS executes locally on your workstation.** Input files remain on your disk during parsing, discovery, coding, and export without being transmitted to external APIs (subject to your local computer's security). Both desktop launchers (`run.bat` and `run.command`) pass `--server.address=localhost` by default so other devices on a shared network cannot view the local web page (see [Privacy and network use](../README.md#privacy-and-network-use)).
 
-Keeping core measurement deterministic rather than relying on a generative language model provides three practical advantages for program evaluation:
+Keeping core measurement deterministic, with a generative language model kept out of the counting path, provides three practical advantages for program evaluation:
 
-1. **No paraphrasing drift:** Instead of summarizing remarks in an AI voice, ATLAS extracts exact verbatim text paired with source file, speaker, line number, character offsets, source type, and source file SHA-256 hash.
+1. **No paraphrasing drift:** ATLAS extracts exact verbatim text paired with source file, speaker, line number, character offsets, source type, and source file SHA-256 hash.
 2. **Exact repeatability:** Running the same theme file on the same documents yields identical counts every time—eliminating run-to-run randomness during board or funder audits.
-3. **Clear role for upstream brainstorming:** If your team uses a separate general-purpose AI tool to brainstorm candidate synonyms during early design, keep it strictly abstract (never upload raw participant transcripts or identifiable notes). Once you vet candidate words and place them in a local YAML file, ATLAS performs every search, fence check, and count offline.
+3. **Clear role for upstream brainstorming:** If your team uses a separate general-purpose AI tool to brainstorm candidate synonyms during early design, keep it abstract: work with candidate word lists alone and keep raw participant transcripts and identifiable notes in your local files. Once you vet candidate words and place them in a local YAML file, ATLAS performs every search, fence check, and count offline.
 
-**Choosing the right unit of measurement.** Always state your denominator explicitly in reports:
+**Choosing the right unit of measurement.** Always state your denominator in reports:
 
-* **Individual transcripts or survey tables:** Report analytical units (one per transcript or survey respondent unit) alongside written answers scanned (`X written answers scanned, Y rows left this question blank`—rather than reporting optional text-box completion as the study's "response rate").
-* **Focus-group notes (Group Mode):** Report focus groups (`g of G` groups) alongside clearly labeled notes volume (`Theme Matches` in notes entries), and never present notes volume as participant headcount or report survey error bars on small focus-group pilots.
+* **Individual transcripts or survey tables:** Report analytical units (one per transcript or survey respondent unit) alongside written answers scanned (`X written answers scanned, Y rows left this question blank`), a skip count that stays separate from the study's "response rate".
+* **Focus-group notes (Group Mode):** Report focus groups (`g of G` groups) alongside labeled notes volume (`Theme Matches` in notes entries), keeping notes volume separate from participant headcount and survey error bars off small focus-group pilots.
 
 ---
 
 ## 7. Writing the Evaluation Section: 4 Core Elements
 
-Evaluation narratives read most clearly when each finding moves through four connected steps:
+Evaluation narratives work best when each finding moves through four connected steps:
 
 1. **The Context:** State the specific community condition or service hurdle being examined.
 2. **The Program Activity:** Explain what the program delivered to address that condition.
-3. **The Evidence (Verified Scale Paired with Direct Quotes):** State the exact count and denominator (`29 of 45 individual transcripts` or `3 of 4 focus groups`), followed immediately by a verbatim quote (never a paraphrase presented as direct speech) that illustrates the mechanism.
+3. **The Evidence (Verified Scale Paired with Direct Quotes):** State the exact count and denominator (`29 of 45 individual transcripts` or `3 of 4 focus groups`), followed immediately by a verbatim quote that illustrates the mechanism; any paraphrase carries a paraphrase label.
 4. **The Action Plan:** State the concrete operational adjustment the team made—or recommends—in response to that evidence.
 
 ---
@@ -188,7 +188,7 @@ The models below show how moving from vague prose to denominator-clear counts an
   > *"Transportation continues to be a major obstacle for our community members. Many participants reported that buses were unreliable, which led to missed clinic visits."*
 
 * **Verifiable Evaluation Narrative:**
-  > *"Transportation barriers directly affected clinic attendance across the cohort. Out of 45 individual interview transcripts (one per participant), 29 transcripts (64.4%) reported that transit delays caused late arrivals or missed medical appointments across 38 matching dialogue turns. As one participant explained: 'The cross-town bus only runs once an hour. If an appointment is at 9:00 AM, my family has to leave home before 7:00 AM, and any transfer delay causes a missed visit' (Intake Log, Line 114). In response to this measured prevalence, the program shifted funds to provide guaranteed ride-share vouchers for morning specialty visits."*
+  > *"Transportation barriers affected clinic attendance across the cohort. Out of 45 individual interview transcripts (one per participant), 29 transcripts (64.4%) reported that transit delays caused late arrivals or missed medical appointments across 38 matching dialogue turns. As one participant explained: 'The cross-town bus only runs once an hour. If an appointment is at 9:00 AM, my family has to leave home before 7:00 AM, and any transfer delay causes a missed visit' (Intake Log, Line 114). In response to this measured prevalence, the program shifted funds to provide guaranteed ride-share vouchers for morning specialty visits."*
 
 ### Model 2: Enrollment Administrative Friction
 
@@ -219,7 +219,7 @@ Funders and evaluation monitors want assurance that reported numbers and quotes 
 Before submitting an evaluation report, grant renewal, or board brief, confirm each item:
 
 - [ ] **Dual Grounding:** Does every major qualitative claim pair an exact count and denominator with a verified verbatim quote?
-- [ ] **Denominator Honesty:** Are individual counts (`N` transcripts/survey units) kept strictly separate from focus-group counts (`g of G` groups), with survey error bars omitted on small focus-group pilots and optional open-ended skip counts never mislabeled as study "response rates"?
+- [ ] **Denominator Honesty:** Are individual counts (`N` transcripts/survey units) kept separate from focus-group counts (`g of G` groups), with survey error bars omitted on small focus-group pilots and optional open-ended skip counts kept distinct from study "response rates"?
 - [ ] **Verbatim Integrity:** Did you filter by `Quotable Verbatim Only` (or export `verbatim_quotes_inventory.csv`) so no note-taker paraphrase is presented inside quotation marks?
 - [ ] **Spot-Check Review:** Did you review **Spot-Check Matches** and exclude any partial-word collisions, spelling-tolerance misfires, or negated hits?
 - [ ] **Inductive & Deductive Balance:** Did you inspect **Discover Unlisted Themes** (TF-IDF + NMF) to check for unexpected community themes missing from your initial checklist?

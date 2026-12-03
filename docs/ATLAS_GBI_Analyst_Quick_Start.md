@@ -15,16 +15,16 @@
 
 1. Under **Input Files**, click **Choose files** (or drag files into the box). You can add Word (`.docx`) notes or Excel and Comma-Separated Values (`.xlsx` / `.csv`) survey files.
 2. **Automatic Group Mode:** ATLAS detects 3-column Word notes (`Key Points`, `Notable Quotes`, `Observations`) and selects **Group / summarized notes (1 file = 1 group)**. Leave **Include Note-Taker Observations** off unless you want note-taker notes coded alongside participant speech.
-3. **Excel surveys:** Pick one Excel tab and one text column at a time. ATLAS skips empty answers. It counts blank cells separately rather than reporting them as a study participation rate.
+3. **Excel surveys:** Pick one Excel tab and one text column at a time. ATLAS skips empty answers and counts blank cells in their own line, apart from the study participation rate.
 4. Click **Run Analysis** to code your files. Click it again after any later change. In the Python app, click **Save active themes (.yaml)** before switching files, because clicking **Run Analysis** there reloads the sidebar theme boxes.
 
-ATLAS strips prompts (`Question 1:`, `Q1:`, `Facilitator:`), room headers, and consent boxes before coding. Prompt words never inflate your counts. You can check every skipped line in **Excluded Questions & Session Headers** at the bottom of **Theme Summary**.
+ATLAS strips prompts (`Question 1:`, `Q1:`, `Facilitator:`), room headers, and consent boxes before coding. Prompt words are excluded from your counts. You can check every skipped line in **Excluded Questions & Session Headers** at the bottom of **Theme Summary**.
 
 ---
 
 ## 3. Pick, Add, or Upload a Theme Library
 
-ATLAS counts plain word rules, not topics invented by artificial intelligence (AI). You can set up your theme list in three ways.
+ATLAS counts plain word rules that your team writes and reads. You can set up your theme list in three ways.
 
 1. **Use starter drawers:** Open **Core Evaluation Themes (10)** or **Optional Add-On Themes (5)** under **Themes to Code**. Check or uncheck any theme.
 2. **Upload a custom theme file:** Open **Upload Custom Themes (.yaml)**. Pick a plain-text YAML Ain't Markup Language (`.yaml` or `.yml`) file. The Browser Edition also accepts JavaScript Object Notation (`.json`). Choose **Use uploaded themes only** or **Combine with checked themes above**.
@@ -34,8 +34,8 @@ ATLAS counts plain word rules, not topics invented by artificial intelligence (A
 
 ## 4. Check Quotes Safely and Run the 5-Minute Spot-Check
 
-- **Read group counts honestly:** Lead with the **Group × Theme Grid (`✓` / `—`)**. Report the count of focus groups that raised each theme. Click any `✓` cell to jump straight to its quotes. Treat bar counts as note volume, not a headcount of people who agreed.
-- **Never quote a paraphrase by mistake:** On **Coded Evidence**, check **Verbatim Quotes Only** (labeled **Quotable Verbatim Only** in the Python app). Do this before pasting quotes into slides or memos.
+- **Read group counts honestly:** Lead with the **Group × Theme Grid (`✓` / `—`)**. Report the count of focus groups that raised each theme. Click any `✓` cell to jump straight to its quotes. Report bar counts as note volume, separate from any headcount of people who agreed.
+- **Quote verbatim text only:** On **Coded Evidence**, check **Verbatim Quotes Only** (labeled **Quotable Verbatim Only** in the Python app). Do this before pasting quotes into slides or memos.
 - **Spot-check flagged matches:** Open **Spot-Check Matches** before sharing counts. Flagged words stay in your tables until you exclude them. Review **Check First** (partial words and typos) and **Check in Context** (nearby "not" or "no"). Check any false hit, then click **Exclude Selected Words & Re-Run**.
 
 ---

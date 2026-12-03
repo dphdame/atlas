@@ -1,6 +1,6 @@
 # ATLAS User Guide (v1.2)
 
-**Automated Text-to-Ledger Actuarial Synthesis (ATLAS)** is a private, offline tool for counting themes in focus-group notes, transcripts, and open-ended surveys. It works like a fast highlighter and tally sheet on your own laptop. It is not generative artificial intelligence (AI). Because it runs on clear word lists that you control, it never rewrites quotes. Repeat runs on the same files always give the exact same counts.
+**Automated Text-to-Ledger Actuarial Synthesis (ATLAS)** is a private, offline tool for counting themes in focus-group notes, transcripts, and open-ended surveys. It works like a fast highlighter and tally sheet on your own laptop. It is not generative artificial intelligence (AI). Because it runs on clear word lists that you control, it keeps every quote in the participant's own words. Repeat runs on the same files always give the exact same counts.
 
 > **Practice Data Note:** Screen examples in this guide use built-in sample files (`SOFTWARE_TEST`). They show how the tool works. They are not real study findings.
 
@@ -36,7 +36,7 @@ Reading focus-group notes by hand takes days. Manual counts can also drift when 
 
 ATLAS fills that gap on your own machine in four steps:
 
-1. **Loads your files without extra reformatting.** ATLAS loads Word notes, transcripts, or Excel sheets. For 3-column focus-group notes, it skips question headings, room headers, and consent boxes. Prompt words never inflate your counts.
+1. **Loads your files without extra reformatting.** ATLAS loads Word notes, transcripts, or Excel sheets. For 3-column focus-group notes, it skips question headings, room headers, and consent boxes. Prompt words are excluded from your counts.
 2. **Matches lines against plain word lists.** Each theme pairs everyday words with look-alike blocks. For example, Transportation matches `car` while skipping `card` and `career`.
 3. **Counts on the right base.** For focus-group notes, ATLAS counts the number of groups that raised each theme (`1 file = 1 group`). It also splits direct quotes from note-taker summaries. For surveys, it counts one unit per person or answer row.
 4. **Builds files you can share.** You can save a Word summary report with a chart, an Excel workbook, direct quotes in a Comma-Separated Values (CSV) file, and a chart graphic.
@@ -70,7 +70,7 @@ You do not need a special template. Before you upload, remove direct participant
 #### Tips for Excel Surveys
 
 * **Pick one tab and one column at a time.** When a workbook holds two or more tabs, ATLAS shows a **Choose Excel tab** menu. Pick the text column you want to code.
-* **Blank cells stay separate.** ATLAS skips empty cells in that column and prints `X written answers scanned (Y rows left this question blank)`. That blank share counts only empty comment boxes, not your full study participation rate.
+* **Blank cells stay separate.** ATLAS skips empty cells in that column and prints `X written answers scanned (Y rows left this question blank)`. That blank share counts empty comment boxes on its own, apart from your full study participation rate.
 * **Repeated Respondent IDs across waves.** Sometimes one person answers in Quarter 1 and Quarter 4. Pick **Keep each row as its own response** to track each wave. Pick **Combine repeated rows under one Respondent ID** to count each person once.
 
 #### Five-Second Check for Audio Transcripts
@@ -87,7 +87,7 @@ Open your transcript for five seconds before you upload. Check that lines start 
 
 1. **Add files under `01 · Input Files`.** Click **Choose files**, drag files into the box, or click **Load Sample Focus-Group Notes** to try the built-in practice notes.
 2. **Check the mode.** When ATLAS detects 3-column focus-group notes, it picks **Group / summarized notes (1 file = 1 group)**. Leave **Include Note-Taker Observations** unchecked unless you want note-taker notes coded alongside participant speech.
-3. **Set the spelling check (optional).** Leave **Allow minor spelling typos** unchecked for typed notes. Check it for survey boxes where people may type `gorceries` instead of `groceries`.
+3. **Set the spelling check (optional).** Leave **Allow minor spelling typos** unchecked for typed notes. Check it for survey boxes where people may type `gorceries` for `groceries`.
 4. **Pick themes under `02 · Themes to Code`**, then click **Run Analysis** at the top right. After any later edit to files or themes, click the button again to refresh your tables.
 
 ![Live screenshot of the ATLAS Browser Workbench setup panel showing Input Files, mode options, Core Evaluation Themes, Optional Add-On Themes, and Upload Custom Themes](figures/atlas_screen_01_setup_libraries.png)
@@ -147,7 +147,7 @@ At the top of **Themes & Quotes**, four headline cards keep every count in sync.
 Below the cards, **Theme Summary** gives two clear views for focus groups.
 
 1. **Group × Theme Grid:** Shows a checkmark (`✓`) when a group raised a theme and a dash (`—`) when not. Click any `✓` tile to jump to those quotes. You can switch to entry counts or check **Hide 0-match themes**.
-2. **Bar Chart and Theme Table:** Shows matched entries per theme, split into **Direct Quotes** and **Paraphrased Key Points**. Entry counts track note volume, not a headcount of people who agreed.
+2. **Bar Chart and Theme Table:** Shows matched entries per theme, split into **Direct Quotes** and **Paraphrased Key Points**. Entry counts track note volume, separate from any headcount of people who agreed.
 
 ![Live screenshot of Themes & Quotes showing the four headline count cards and the clickable Group by Theme presence grid](figures/atlas_screen_02_grid_and_kpis.png)
 
@@ -155,7 +155,7 @@ Below the cards, **Theme Summary** gives two clear views for focus groups.
 
 Open **Coded Evidence** to read every matched line with its matched word highlighted. Filter by **Theme**, **Source File**, **Question**, **Speaker**, or search text. On large files, browse 50 rows per page or click **Show all**.
 
-Before you paste a quote into slides or a brief, check **Verbatim Quotes Only** (labeled **Quotable Verbatim Only** in the Python app). That box hides paraphrased key points and note-taker observations so you never put a summary inside quotation marks.
+Before you paste a quote into slides or a brief, check **Verbatim Quotes Only** (labeled **Quotable Verbatim Only** in the Python app). That box hides paraphrased key points and note-taker observations so a summary stays out of quotation marks.
 
 ---
 
@@ -232,8 +232,8 @@ The Browser Edition (`ATLAS_Workbench.html` / `.aspx`) needs no install. For the
 
 ### Appendix C. Topic Discovery, Spelling Checks, and Survey Intervals
 
-* **Offline Topic Discovery (`TF-IDF + NMF`):** **Discover Unlisted Themes** builds a Term Frequency–Inverse Document Frequency (TF-IDF) matrix over participant entries (filtering out speaker tags `p0`–`p99`) and clusters entries deterministically (`seed = 42`) using **Non-Negative Matrix Factorization (NMF)** by default. Classic **Latent Dirichlet Allocation (LDA)** is also selectable under **Method settings** in the Python app. Each cluster shows its **medoid** (the real entry closest to the cluster center) and its one-to-one overlap against active themes.
-* **Bounded Spelling Tolerance:** Turning on **Allow minor spelling typos** applies Damerau-Levenshtein edit distance 1 (`DL=1`: one insertion, deletion, substitution, or adjacent swap) to single-word keywords of 5 or more characters. ATLAS never alters original text, enforces all context and exclusion fences, and routes every rescued typo into **Spot-Check Matches** under *Check First (Spelling Match)*.
+* **Offline Topic Discovery (`TF-IDF + NMF`):** **Discover Unlisted Themes** builds a Term Frequency–Inverse Document Frequency (TF-IDF) matrix over participant entries (filtering out speaker tags `p0`–`p99`) and clusters entries with a fixed seed (`seed = 42`) using **Non-Negative Matrix Factorization (NMF)** by default. Classic **Latent Dirichlet Allocation (LDA)** is also selectable under **Method settings** in the Python app. Each cluster shows its **medoid** (the real entry closest to the cluster center) and its one-to-one overlap against active themes.
+* **Bounded Spelling Tolerance:** Turning on **Allow minor spelling typos** applies Damerau-Levenshtein edit distance 1 (`DL=1`: one insertion, deletion, substitution, or adjacent swap) to single-word keywords of 5 or more characters. ATLAS keeps original text unchanged, enforces all context and exclusion fences, and routes every rescued typo into **Spot-Check Matches** under *Check First (Spelling Match)*.
 * **Individual Survey Intervals and Group Guardrail:** In **Individual Mode** (independent transcripts or survey rows), **Exports & Audit Files** reports prevalence $p = \text{units reporting} / N$, the Binomial Standard Error ($\text{SE} = \sqrt{p(1 - p)/N}$), and a 95% Confidence Interval ($95\%\text{ CI} = p \pm 1.96 \cdot \text{SE}$, clipped to `0–100%`). In **Group Mode**, ATLAS hides Binomial SE and 95% CI intervals because small focus-group counts and clustered room discussions violate independent Binomial sampling.
 
 ### Appendix D. Audit Trail, File Fingerprints, and Manifests
@@ -272,7 +272,7 @@ Every run writes `provenance_manifest.json` with exact counts, theme digests, an
 | **Prefix vs. Exact Match** | Prefix mode matches word starts (`evict` → `eviction`); exact mode matches complete whole words only. |
 | **SE and 95% CI** | Binomial Standard Error and 95% Confidence Interval, shown only for independent Individual Mode surveys and hidden for focus groups. |
 | **SHA-256** | Secure Hash Algorithm 256-bit: a unique digital fingerprint of an input file that proves the exact source file used in a run. |
-| **SOFTWARE_TEST** | Label on built-in synthetic practice files used solely to show how ATLAS works, never real study results. |
+| **SOFTWARE_TEST** | Label on built-in synthetic practice files that show how ATLAS works; they are not real study results. |
 | **Source Type** | Tag separating direct participant speech (**Direct Quote** / **Verbatim Quote**) from note-taker summaries (**Key Point Summary** / **Paraphrase** and **Note-Taker Observation**). |
 | **SVG** | Scalable Vector Graphics: a sharp image format for exported charts that stays crisp at any print or slide size. |
 | **TF-IDF** | Term Frequency–Inverse Document Frequency: a word-weighting score that highlights distinctive words across entries during topic discovery. |
