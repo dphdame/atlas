@@ -129,7 +129,7 @@ GROUP_TILE_COLOURS = {
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 RUN_BUTTON_LABEL = "Run Analysis"
-TOP_TABS = ["Themes & Quotes", "Exports & Audit Files", "Reference Guides"]
+TOP_TABS = ["Themes & Quotes", "Exports & Audit Files", "AI Helper (On This Computer)", "Reference Guides"]
 SUB_TABS = ["Theme Summary", "Coded Evidence", "Discover Unlisted Themes", "Spot-Check Matches"]
 
 REFERENCE_GUIDES = [
@@ -2078,18 +2078,21 @@ with st.sidebar:
             )
 
 if st.session_state.get("run_error"):
-    tab_thematic, tab_exports, tab_guides = st.tabs(TOP_TABS)
+    tab_thematic, tab_exports, tab_local_ai, tab_guides = st.tabs(TOP_TABS)
     with tab_thematic:
         st.error(st.session_state.run_error)
     with tab_exports:
         st.info("Fix the input error in the sidebar and click **Run Analysis** to generate exports.")
+    with tab_local_ai:
+        from atlas_local_ai import render_local_ai_tab
+        render_local_ai_tab(repo_root=APP_DIR)
     with tab_guides:
         render_reference_guides_tab()
     render_footer()
     st.stop()
 
 if not isinstance(snap, dict):
-    tab_thematic, tab_exports, tab_guides = st.tabs(TOP_TABS)
+    tab_thematic, tab_exports, tab_local_ai, tab_guides = st.tabs(TOP_TABS)
     with tab_thematic:
         st.info(
             "**Ready to analyze.** Choose your files (or the built-in focus-group notes sample) and themes "
@@ -2105,6 +2108,9 @@ if not isinstance(snap, dict):
         )
     with tab_exports:
         st.info("Click **Run Analysis** in the left sidebar to generate tables, reports, and audit files.")
+    with tab_local_ai:
+        from atlas_local_ai import render_local_ai_tab
+        render_local_ai_tab(repo_root=APP_DIR)
     with tab_guides:
         render_reference_guides_tab()
     render_footer()
@@ -2137,11 +2143,14 @@ except (*UPLOAD_READ_ERRORS, RuntimeError, yaml.YAMLError) as exc:
     err_msg = f"ATLAS could not analyze this corpus with the selected themes: {exc}"
     st.session_state.run_snapshot = None
     st.session_state.run_error = err_msg
-    tab_thematic, tab_exports, tab_guides = st.tabs(TOP_TABS)
+    tab_thematic, tab_exports, tab_local_ai, tab_guides = st.tabs(TOP_TABS)
     with tab_thematic:
         st.error(err_msg)
     with tab_exports:
         st.info("Fix the input error in the sidebar and click **Run Analysis** to generate exports.")
+    with tab_local_ai:
+        from atlas_local_ai import render_local_ai_tab
+        render_local_ai_tab(repo_root=APP_DIR)
     with tab_guides:
         render_reference_guides_tab()
     render_footer()
@@ -2222,7 +2231,7 @@ if pending_changes:
 # ------------------------------------------------------------------------------
 # 6. Three-tab interface: Themes & Quotes | Exports & Audit Files | Reference Guides
 # ------------------------------------------------------------------------------
-tab_thematic, tab_exports, tab_guides = st.tabs(TOP_TABS)
+tab_thematic, tab_exports, tab_local_ai, tab_guides = st.tabs(TOP_TABS)
 
 # ==============================================================================
 # TAB 1: THEMES & QUOTES
@@ -3089,7 +3098,21 @@ with tab_exports:
 
 
 # ==============================================================================
-# TAB 3: REFERENCE GUIDES
+# TAB 3: AI HELPER (ON THIS COMPUTER — STRICTLY OPT-IN)
+# ==============================================================================
+with tab_local_ai:
+    from atlas_local_ai import render_local_ai_tab
+    render_local_ai_tab(
+        repo_root=APP_DIR,
+        deterministic_results=results,
+        codebook_bytes=codebook_bytes,
+        group_mode=group_mode,
+        snapshot_fingerprint=str(snap.get("fingerprint") or ""),
+    )
+
+
+# ==============================================================================
+# TAB 4: REFERENCE GUIDES
 # ==============================================================================
 with tab_guides:
     render_reference_guides_tab()

@@ -54,9 +54,16 @@ class TestPublicPrivacyHygiene(unittest.TestCase):
     """Gate 1 & Gate 2: Zero agency/local-path references (all tracked text + Office ZIP XML) and byte-identical bundles."""
 
     def test_zero_agency_or_local_path_references_across_all_tracked_files_and_office_zips(self):
-        tracked = subprocess.check_output(
-            ["git", "ls-files"], cwd=REPO_ROOT, text=True
-        ).splitlines()
+        if (REPO_ROOT / ".git").exists():
+            tracked = subprocess.check_output(
+                ["git", "ls-files"], cwd=REPO_ROOT, text=True
+            ).splitlines()
+        else:
+            tracked = [
+                str(p.relative_to(REPO_ROOT))
+                for p in sorted(REPO_ROOT.rglob("*"))
+                if p.is_file() and not any(part in (".git", ".venv", "__pycache__") for part in p.parts)
+            ]
         self.assertGreater(len(tracked), 20)
         hits: list[str] = []
         for rel in tracked:
@@ -74,10 +81,11 @@ class TestPublicPrivacyHygiene(unittest.TestCase):
                 continue
             else:
                 _scan_text(rel, path.read_text(encoding="utf-8", errors="ignore"), hits)
-        head_msg = subprocess.check_output(
-            ["git", "log", "-n", "1", "--format=%B"], cwd=REPO_ROOT, text=True
-        )
-        _scan_text("HEAD commit message", head_msg, hits)
+        if (REPO_ROOT / ".git").exists():
+            head_msg = subprocess.check_output(
+                ["git", "log", "-n", "1", "--format=%B"], cwd=REPO_ROOT, text=True
+            )
+            _scan_text("HEAD commit message", head_msg, hits)
         self.assertEqual(hits, [], "Forbidden agency/local references found:\n" + "\n".join(hits))
 
     def test_public_contact_attribution_uses_github_and_tooearlytosay(self):

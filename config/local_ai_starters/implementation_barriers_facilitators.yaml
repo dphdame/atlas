@@ -1,0 +1,120 @@
+# ATLAS Local-AI Starter Theme Library: Implementation Barriers & Facilitators
+# Domain-neutral YAML v2.1 starter aligned with general implementation evaluation.
+project: "Implementation Barriers & Facilitators (Starter)"
+version: "2.1"
+default_framing: "barriers_vs_facilitators"
+
+domains:
+  - id: "resources_capacity"
+    name: "Staffing, Time & Money"
+    description: "Sentences about whether staffing, time, budget, space, or equipment were sufficient to carry out the work."
+    include_when:
+      - "Speaker mentions workload, budget limits, funding, staffing shortages, or available time"
+    exclude_when:
+      - "Speaker discusses software usability rather than resource constraints"
+    roots_en:
+      - "staffing"
+      - "budget"
+      - "funding"
+      - "workload"
+      - "shortage"
+      - "capacity"
+      - "overtime"
+      - "equipment"
+
+  - id: "processes_workflow"
+    name: "Steps, Rules & Workflow"
+    description: "Sentences about procedures, approvals, handoffs, paperwork, or policies that shape how the work gets done."
+    include_when:
+      - "Speaker mentions forms, approvals, rules, bottlenecks, or workflow handoffs"
+    exclude_when:
+      - "Speaker only describes interpersonal rapport without workflow steps"
+    roots_en:
+      - "workflow"
+      - "paperwork"
+      - "approval"
+      - "handoff"
+      - "procedure"
+      - "policy"
+      - "bottleneck"
+      - "forms"
+
+  - id: "leadership_support"
+    name: "Leadership & Buy-In"
+    description: "Sentences about whether managers, executives, or decision-makers backed, prioritized, or blocked the work."
+    include_when:
+      - "Speaker discusses management backing, executive priority, or leadership alignment"
+    exclude_when:
+      - "Speaker refers only to frontline peers"
+    roots_en:
+      - "leadership"
+      - "manager"
+      - "director"
+      - "buy-in"
+      - "priority"
+      - "champion"
+      - "decision-maker"
+
+  - id: "training_skills"
+    name: "Training & Know-How"
+    description: "Sentences about whether people had the training, onboarding, documentation, or skills needed."
+    include_when:
+      - "Speaker mentions workshops, onboarding, coaching, manuals, or skill gaps"
+    exclude_when:
+      - "Speaker discusses general K-12 schooling unrelated to the implementation"
+    roots_en:
+      - "training"
+      - "onboarding"
+      - "workshop"
+      - "manual"
+      - "guidance"
+      - "coaching"
+      - "skills"
+
+  - id: "tools_technology"
+    name: "Tools & Technology"
+    description: "Sentences about software, portals, devices, data systems, or technical infrastructure used to do the work."
+    include_when:
+      - "Speaker mentions apps, portals, logins, spreadsheets, outages, or compatibility"
+    exclude_when:
+      - "Speaker discusses paper-only policy rules"
+    roots_en:
+      - "software"
+      - "portal"
+      - "system"
+      - "database"
+      - "laptop"
+      - "login"
+      - "outage"
+      - "spreadsheet"
+
+  - id: "partners_coordination"
+    name: "Partners & Coordination"
+    description: "Sentences about working across teams, departments, or outside organizations, including referrals and communication."
+    include_when:
+      - "Speaker mentions cross-team handoffs, external partners, referrals, or shared meetings"
+    exclude_when:
+      - "Speaker discusses only solo individual tasks"
+    roots_en:
+      - "partner"
+      - "referral"
+      - "coordination"
+      - "cross-team"
+      - "collaboration"
+      - "communication"
+      - "handoff"
+
+  - id: "fit_and_adaptation"
+    name: "Fit & Local Changes"
+    description: "Sentences about whether the approach fit the local context and what people adapted to make it work."
+    include_when:
+      - "Speaker mentions tailoring, local fit, cultural/language adaptation, or workarounds"
+    exclude_when:
+      - "Speaker only cites a budget or staffing shortage"
+    roots_en:
+      - "adapt"
+      - "tailor"
+      - "local fit"
+      - "flexible"
+      - "workaround"
+      - "customize"

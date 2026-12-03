@@ -1,0 +1,93 @@
+# ATLAS Local-AI Starter Theme Library: General Program or Service Evaluation
+# Domain-neutral YAML v2.1 starter template for any public, nonprofit, academic,
+# or organizational service evaluation. Edit or replace any theme in plain English.
+project: "General Program or Service Evaluation (Starter)"
+version: "2.1"
+default_framing: "stance"
+
+domains:
+  - id: "access_getting_started"
+    name: "Getting Started & Access"
+    description: "Sentences about how a person learned of, applied for, enrolled in, or first reached the program or service."
+    include_when:
+      - "Speaker describes sign-up steps, eligibility rules, waitlists, or first contact"
+    exclude_when:
+      - "Speaker describes routine ongoing use after starting (use Day-to-Day Experience)"
+    roots_en:
+      - "sign up"
+      - "signed up"
+      - "apply"
+      - "applied"
+      - "application"
+      - "enroll"
+      - "eligible"
+      - "waitlist"
+      - "heard about"
+      - "first time"
+
+  - id: "day_to_day_experience"
+    name: "Day-to-Day Experience"
+    description: "Sentences describing what it is like to participate in or use the program or service after starting."
+    include_when:
+      - "Speaker describes sessions, appointments, schedules, logistics, or regular routines"
+    exclude_when:
+      - "Speaker only describes initial enrollment or sign-up"
+    roots_en:
+      - "appointment"
+      - "session"
+      - "schedule"
+      - "routine"
+      - "visit"
+      - "every week"
+      - "wait time"
+      - "process"
+
+  - id: "staff_interactions"
+    name: "Staff & Communication"
+    description: "Sentences about how staff or representatives treated, informed, listened to, or responded to the speaker."
+    include_when:
+      - "Speaker mentions staff, coordinators, providers, calls, emails, or clarity of explanations"
+    exclude_when:
+      - "Speaker mentions peers or other participants rather than staff"
+    roots_en:
+      - "staff"
+      - "coordinator"
+      - "caseworker"
+      - "called back"
+      - "explained"
+      - "respond"
+      - "helpful"
+      - "listened"
+      - "rude"
+
+  - id: "reported_results"
+    name: "Reported Benefits & Results"
+    description: "Sentences where the speaker describes something in their life, household, or work changing after taking part."
+    include_when:
+      - "Speaker says something improved, helped, worsened, or failed to change"
+    exclude_when:
+      - "Speaker only expresses future hopes without describing an experienced result"
+    roots_en:
+      - "helped"
+      - "changed"
+      - "better"
+      - "worse"
+      - "made a difference"
+      - "result"
+      - "ended up"
+
+  - id: "suggestions_improvements"
+    name: "Suggestions for Change"
+    description: "Sentences in which the speaker proposes a specific change, addition, or improvement."
+    include_when:
+      - "Speaker proposes what should be added, removed, or done differently"
+    exclude_when:
+      - "Speaker states a complaint without offering a concrete suggestion"
+    roots_en:
+      - "should"
+      - "wish"
+      - "would be better"
+      - "need more"
+      - "suggest"
+      - "recommend"
+      - "improve"

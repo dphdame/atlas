@@ -1,0 +1,98 @@
+# ATLAS Local-AI Starter Theme Library: User & Stakeholder Interviews
+# Domain-neutral YAML v2.1 starter for discovery interviews, UX research, and stakeholder studies.
+project: "User & Stakeholder Interviews (Starter)"
+version: "2.1"
+default_framing: "experience_direction"
+
+domains:
+  - id: "goals_and_needs"
+    name: "Goals & Needs"
+    description: "Sentences about what the person is trying to accomplish or needs in order to succeed."
+    include_when:
+      - "Speaker states an objective, priority, or unmet need"
+    exclude_when:
+      - "Speaker only describes a software bug without stating their underlying goal"
+    roots_en:
+      - "goal"
+      - "need"
+      - "trying to"
+      - "priority"
+      - "important to me"
+      - "outcome"
+
+  - id: "current_workarounds"
+    name: "Current Ways & Workarounds"
+    description: "Sentences describing how the person currently handles the task, including improvised fixes."
+    include_when:
+      - "Speaker describes existing habits, spreadsheets, manual checks, or improvised fixes"
+    exclude_when:
+      - "Speaker describes a hypothetical future feature"
+    roots_en:
+      - "workaround"
+      - "spreadsheet"
+      - "manually"
+      - "right now I"
+      - "usually"
+      - "copy and paste"
+
+  - id: "pain_points"
+    name: "Frustrations & Pain Points"
+    description: "Sentences about what is slow, confusing, error-prone, or frustrating right now."
+    include_when:
+      - "Speaker describes friction, delays, errors, confusion, or wasted time"
+    exclude_when:
+      - "Speaker describes something that worked smoothly"
+    roots_en:
+      - "frustrating"
+      - "confusing"
+      - "slow"
+      - "broken"
+      - "error"
+      - "hard to"
+      - "takes forever"
+
+  - id: "decision_factors"
+    name: "What Drives Choices"
+    description: "Sentences about what criteria the person weighs when choosing whether or how to adopt something."
+    include_when:
+      - "Speaker compares options or explains why they chose or avoided a solution"
+    exclude_when:
+      - "Speaker only describes routine usage with no choice criteria"
+    roots_en:
+      - "chose"
+      - "compared"
+      - "switched"
+      - "reason I picked"
+      - "cost"
+      - "criteria"
+
+  - id: "trust_and_concerns"
+    name: "Trust & Concerns"
+    description: "Sentences about privacy, safety, accuracy, reliability, or reasons the person feels hesitant or confident."
+    include_when:
+      - "Speaker raises privacy, security, accuracy, fairness, or reliability concerns"
+    exclude_when:
+      - "Speaker only mentions minor layout aesthetics"
+    roots_en:
+      - "trust"
+      - "privacy"
+      - "secure"
+      - "worried"
+      - "concern"
+      - "accurate"
+      - "reliable"
+
+  - id: "ideas_and_wishes"
+    name: "Ideas & Wishes"
+    description: "Sentences in which the person suggests a change, feature, or improvement they want."
+    include_when:
+      - "Speaker explicitly wishes for or proposes a new capability or improvement"
+    exclude_when:
+      - "Speaker reports a frustration without proposing what they want instead"
+    roots_en:
+      - "wish"
+      - "would love"
+      - "feature"
+      - "idea"
+      - "if it could"
+      - "add"

@@ -19,6 +19,11 @@ recordings exported as text, and open-ended survey tables into counts that can b
 * **Export** an `.xlsx` parameter matrix whose prevalence cells carry an `ATLAS VERIFICATION AUDIT STAMP`
   comment, a `provenance_manifest.json`, and a verbatim quote inventory, then re-verify the workbook
   against the manifest (`AtlasEngine.verify_workbook_integrity`).
+* **Optional Local-AI Edition (`local_ai` branch):** Opt-in **AI Helper (On This Computer)** tab backed
+  strictly by local Ollama (`127.0.0.1:11434`, `OLLAMA_NO_CLOUD=1`) adding plain-English themes + configurable
+  framing, shared vs. minority views, cross-group/over-time comparisons, participant-reported cause-and-effect
+  pathways, sentence-number verbatim grounding (`[S1]..[Sk]`), Cohen's kappa calibration, and audited Excel/Word
+  exports. See [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md).
 
 Parsing, coding, discovery and export all run on the local machine, and ATLAS code makes no network
 requests; see [Privacy and network use](#privacy-and-network-use) for what that does and does not cover.
@@ -183,6 +188,8 @@ ok, problems = AtlasEngine.verify_workbook_integrity(
 
 ## Documentation
 
+* [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md): plain-English setup and workflow for the
+  optional on-computer AI helper (4 features, quote protection, calibration, and audited exports).
 * [GBI Analyst Quick-Start Guide](docs/ATLAS_GBI_Analyst_Quick_Start.md): 1-page offline workflow
   for coding multi-group focus-group `.docx` notes in Group Mode.
 * [User Guide](docs/ATLAS_User_Guide.md): installing, loading data, reading every screen, exports.

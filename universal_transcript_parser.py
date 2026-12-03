@@ -1213,6 +1213,8 @@ class UniversalTranscriptParser:
         allow_duplicate_ids: bool = False,
         sheet_name: Any = 0,
         duplicate_id_policy: Optional[str] = None,
+        *,
+        metadata_columns: Sequence[str] = (),
     ) -> List[Dict[str, Any]]:
         """
         Parse a headered .csv or .xlsx file with one response per row.
@@ -1264,11 +1266,16 @@ class UniversalTranscriptParser:
         for label, col in (("text_col", text_col), ("id_col", id_col), ("speaker_col", speaker_col)):
             if col and col not in columns:
                 raise ValueError(f"{label} {col!r} not found in {os.path.basename(file_path)}; columns: {columns}")
+        meta_cols = tuple(str(c) for c in (metadata_columns or ()))
+        for mc in meta_cols:
+            if mc not in columns:
+                raise ValueError(f"metadata_col {mc!r} not found in {os.path.basename(file_path)}; columns: {columns}")
 
         source_id = self._source_id(file_path, root_dir)
         raw_entries: List[Tuple[int, str, str, str]] = []
         unit_ids: List[str] = []
         respondent_ids: List[str] = []
+        row_metadata: List[Dict[str, str]] = []
         seen_units = set()
 
         for row_pos, row in enumerate(frame.itertuples(index=False, name=None)):
@@ -1302,6 +1309,8 @@ class UniversalTranscriptParser:
             raw_entries.append((line_number, speaker, "", str(text_value)))
             unit_ids.append(unit_id)
             respondent_ids.append(raw_resp_id)
+            if meta_cols:
+                row_metadata.append({mc: ("" if _is_blank(record.get(mc)) else str(record.get(mc)).strip()) for mc in meta_cols})
 
         self.last_tabular_stats = {
             "source_id": source_id,
@@ -1318,6 +1327,9 @@ class UniversalTranscriptParser:
         if policy == "per_row" and id_col:
             for turn, resp_id in zip(turns, respondent_ids):
                 turn["respondent_id"] = resp_id
+        if meta_cols:
+            for turn, meta_dict in zip(turns, row_metadata):
+                turn["metadata"] = meta_dict
         return self._add_structure_keys(turns, "tabular")
 
     def _read_csv(self, file_path: str) -> Tuple[pd.DataFrame, List[int]]:

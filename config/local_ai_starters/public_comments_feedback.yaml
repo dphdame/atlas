@@ -1,0 +1,117 @@
+# ATLAS Local-AI Starter Theme Library: Public Comments & Stakeholder Feedback
+# Domain-neutral YAML v2.1 starter for regulatory dockets, town halls, and public feedback.
+# Repeated form-letter submissions should be counted once per distinct text (repeats reported separately).
+project: "Public Comments & Stakeholder Feedback (Starter)"
+version: "2.1"
+default_framing: "stance"
+
+domains:
+  - id: "position_on_proposal"
+    name: "Position on the Proposal"
+    description: "Sentences where the commenter states support for, opposition to, or conditions on the proposal as a whole."
+    include_when:
+      - "Commenter explicitly backs, opposes, or puts conditions on the overall proposal"
+    exclude_when:
+      - "Commenter only asks a factual question without taking a stance"
+    roots_en:
+      - "support"
+      - "oppose"
+      - "against"
+      - "approve"
+      - "reject"
+      - "urge"
+      - "proposal"
+
+  - id: "specific_provision"
+    name: "Comments on a Specific Part"
+    description: "Sentences that discuss a particular section, rule, threshold, or feature within the proposal."
+    include_when:
+      - "Commenter references a named section, clause, cutoff, or specific requirement"
+    exclude_when:
+      - "Commenter speaks only in broad terms about the whole proposal"
+    roots_en:
+      - "section"
+      - "clause"
+      - "provision"
+      - "threshold"
+      - "requirement"
+      - "rule"
+      - "exemption"
+
+  - id: "cost_and_burden"
+    name: "Cost & Burden"
+    description: "Sentences about financial cost, compliance time, or administrative effort the proposal would add or reduce."
+    include_when:
+      - "Commenter discusses fees, expenses, compliance hours, or economic impact"
+    exclude_when:
+      - "Commenter only mentions scheduling of public meetings"
+    roots_en:
+      - "cost"
+      - "expense"
+      - "burden"
+      - "fee"
+      - "afford"
+      - "compliance"
+      - "price"
+
+  - id: "fairness_and_who_is_affected"
+    name: "Fairness & Who Is Affected"
+    description: "Sentences about which communities, residents, or organizations would gain or lose and whether that is fair."
+    include_when:
+      - "Commenter highlights uneven effects across groups, equity, or unintended harm"
+    exclude_when:
+      - "Commenter discusses only technical syntax without naming affected groups"
+    roots_en:
+      - "fair"
+      - "unfair"
+      - "equity"
+      - "disproportionate"
+      - "residents"
+      - "small business"
+      - "families"
+
+  - id: "process_and_voice"
+    name: "Process & Being Heard"
+    description: "Sentences about how decisions are being made, public notice, comment timelines, or whether input is considered."
+    include_when:
+      - "Commenter mentions notice periods, transparency, hearing access, or consultation"
+    exclude_when:
+      - "Commenter discusses only the substance of the rule"
+    roots_en:
+      - "transparency"
+      - "public notice"
+      - "deadline"
+      - "hearing"
+      - "consult"
+      - "input"
+      - "rushed"
+
+  - id: "alternatives_offered"
+    name: "Alternatives Offered"
+    description: "Sentences proposing a concrete alternative option, modification, or phased rollout."
+    include_when:
+      - "Commenter offers an alternative design, pilot, or specific amendment"
+    exclude_when:
+      - "Commenter simply says 'withdraw this' with no alternative"
+    roots_en:
+      - "instead"
+      - "alternative"
+      - "phase in"
+      - "modify"
+      - "amend"
+      - "pilot"
+
+  - id: "questions_and_information"
+    name: "Questions & Information Requests"
+    description: "Sentences asking for facts, data, definitions, or clarification without taking a position."
+    include_when:
+      - "Commenter asks how something will work or requests underlying evidence"
+    exclude_when:
+      - "Commenter asks a purely rhetorical question expressing opposition"
+    roots_en:
+      - "clarify"
+      - "question"
+      - "how will"
+      - "what data"
+      - "define"
+      - "explain"

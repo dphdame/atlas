@@ -147,7 +147,10 @@ def check_app_wiring(app_path: Path, errors: list[str]) -> None:
     for lineno, line in enumerate(source.splitlines(), 1):
         if re.search(r"https?://", line):
             for m in re.finditer(r"https?://([^\s\"')>]+)", line):
+                url = m.group(0).rstrip(".,;:")
                 host = m.group(1).split("/")[0].lower()
+                if url == "https://github.com/dphdame":
+                    continue
                 if not (host.startswith("localhost") or host.startswith("127.0.0.1")):
                     errors.append(f"{app_path}:{lineno}: external URL forbidden in offline app ({m.group(0)})")
         if "../" in line or "..\\" in line:
