@@ -158,7 +158,7 @@ Keeping core measurement deterministic rather than relying on a generative langu
 
 **Choosing the right unit of measurement.** Always state your denominator explicitly in reports:
 
-* **Individual transcripts or survey tables:** Report analytical units (one per transcript or survey respondent unit) alongside written answers scanned (`X written answers scanned, Y rows left this question blank`—never calling optional text-box completion the study's "response rate").
+* **Individual transcripts or survey tables:** Report analytical units (one per transcript or survey respondent unit) alongside written answers scanned (`X written answers scanned, Y rows left this question blank`—rather than reporting optional text-box completion as the study's "response rate").
 * **Focus-group notes (Group Mode):** Report focus groups (`g of G` groups) alongside clearly labeled notes volume (`Theme Matches` in notes entries), and never present notes volume as participant headcount or report survey error bars on small focus-group pilots.
 
 ---

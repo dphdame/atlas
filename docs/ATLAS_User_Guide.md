@@ -36,7 +36,7 @@ Reading focus-group notes by hand takes days. Manual counts can also drift when 
 
 ATLAS fills that gap on your own machine in four steps:
 
-1. **Reads your files cleanly.** ATLAS loads Word notes, transcripts, or Excel sheets. For 3-column focus-group notes, it skips question headings, room headers, and consent boxes. Prompt words never inflate your counts.
+1. **Loads your files without extra reformatting.** ATLAS loads Word notes, transcripts, or Excel sheets. For 3-column focus-group notes, it skips question headings, room headers, and consent boxes. Prompt words never inflate your counts.
 2. **Matches lines against plain word lists.** Each theme pairs everyday words with look-alike blocks. For example, Transportation matches `car` while skipping `card` and `career`.
 3. **Counts on the right base.** For focus-group notes, ATLAS counts the number of groups that raised each theme (`1 file = 1 group`). It also splits direct quotes from note-taker summaries. For surveys, it counts one unit per person or answer row.
 4. **Builds files you can share.** You can save a Word summary report with a chart, an Excel workbook, direct quotes in a Comma-Separated Values (CSV) file, and a chart graphic.
@@ -79,7 +79,7 @@ Open your transcript for five seconds before you upload. Check that lines start 
 
 * **Zoom or Microsoft Teams calls:** Export the transcript straight from Teams (`.docx` or `.vtt`) or Zoom (`.vtt`). Those exports attach speaker tags on their own.
 * **In-person room recordings:** Turn on "identify different speakers" (speaker diarization) in your transcript tool. Use Word Find and Replace to rename the moderator to `Facilitator:`.
-* **No speaker tags:** ATLAS still reads every paragraph cleanly in Group Mode (`1 file = 1 group`). It does not split a single file into separate question units.
+* **No speaker tags:** ATLAS still reads every paragraph in Group Mode (`1 file = 1 group`). It does not split a single file into separate question units.
 
 ---
 

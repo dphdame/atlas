@@ -14,8 +14,8 @@
 ## 2. Upload Your Notes or Survey Files
 
 1. Under **Input Files**, click **Choose files** (or drag files into the box). You can add Word (`.docx`) notes or Excel and Comma-Separated Values (`.xlsx` / `.csv`) survey files.
-2. **Automatic Group Mode:** ATLAS spots 3-column Word notes (`Key Points`, `Notable Quotes`, `Observations`). It picks **Group / summarized notes (1 file = 1 group)** on its own. Leave **Include Note-Taker Observations** off unless you want note-taker notes coded alongside participant speech.
-3. **Excel surveys:** Pick one Excel tab and one text column at a time. ATLAS skips empty answers. It counts blank boxes separately and never calls them a study participation rate.
+2. **Automatic Group Mode:** ATLAS detects 3-column Word notes (`Key Points`, `Notable Quotes`, `Observations`) and selects **Group / summarized notes (1 file = 1 group)**. Leave **Include Note-Taker Observations** off unless you want note-taker notes coded alongside participant speech.
+3. **Excel surveys:** Pick one Excel tab and one text column at a time. ATLAS skips empty answers. It counts blank cells separately rather than reporting them as a study participation rate.
 4. Click **Run Analysis** to code your files. Click it again after any later change. In the Python app, click **Save active themes (.yaml)** before switching files, because clicking **Run Analysis** there reloads the sidebar theme boxes.
 
 ATLAS strips prompts (`Question 1:`, `Q1:`, `Facilitator:`), room headers, and consent boxes before coding. Prompt words never inflate your counts. You can check every skipped line in **Excluded Questions & Session Headers** at the bottom of **Theme Summary**.
