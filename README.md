@@ -32,13 +32,13 @@ recordings exported as text, and open-ended survey tables into counts that can b
 Parsing, coding, discovery and export in the deterministic workflow all run on the local machine, and that
 code makes no network requests. The optional Local-AI helper is separate: it makes HTTP requests to its
 configured Ollama endpoint (loopback `127.0.0.1:11434` by default); see
-[Privacy and network use](#privacy-and-network-use) for what that does and does not cover.
+[Privacy and network use](#privacy-and-network-use) for the routing and observation limits that apply to it.
 
 > **About the numbers in this repository.** Every count, quote and figure in this README and in the
 > deterministic guides comes from the built-in `SOFTWARE_TEST` fixtures in `data/samples/`. They
 > demonstrate software mechanics only and are not empirical research findings. Authentic public-corpus
 > evaluation metrics (CFPB, n = 225, and California DHCS, n = 32) and their statistical and measurement
-> limits are reported separately and explicitly labeled in the
+> limits are reported under their own heading and labeled as public-corpus in the
 > [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md). That guide also states where those figures come
 > from and how to reproduce them; they are recorded from a qualification run and the result files are not
 > bundled in this repository.
@@ -50,7 +50,7 @@ configured Ollama endpoint (loopback `127.0.0.1:11434` by default); see
 ## Quickstart
 
 ### Zero-Install Browser Edition (recommended for non-technical users)
-Launch the live workbench at **[https://dphdame.github.io/atlas/](https://dphdame.github.io/atlas/)** (or open `standalone/ATLAS_Workbench.html` / `standalone/ATLAS_Workbench.aspx` offline in Microsoft Edge or Google Chrome). Everything runs 100% locally in browser memory—uploaded files are never sent to GitHub or any server—with zero Python install and zero external network calls, matching the Python engine's rules, merged-cell guards, spelling check, and SHA-256 provenance digests.
+Launch the live workbench at **[https://dphdame.github.io/atlas/](https://dphdame.github.io/atlas/)** (or open `standalone/ATLAS_Workbench.html` / `standalone/ATLAS_Workbench.aspx` offline in Microsoft Edge or Google Chrome). Everything runs 100% locally in browser memory, so uploaded files stay inside the browser tab with zero uploads to GitHub or any server, with zero Python install and zero external network calls, matching the Python engine's rules, merged-cell guards, spelling check, and SHA-256 provenance digests.
 
 ### Option A: desktop launcher
 1. **macOS / Linux:** double-click `run.command` (or run `./run.command`).
@@ -80,7 +80,7 @@ Installing dependencies needs a network connection; analysis does not.
 ![SOFTWARE_TEST walkthrough of the ATLAS workbench showing the sidebar corpus and codebook selectors, four Tab 1 KPI cards for the survey sample, the prevalence, quote and topic panels, and the Tab 2 export files](docs/figures/atlas_dashboard_ui_walkthrough.png)
 
 **Sidebar**
-* **1. Input Data:** **Upload Custom Files** (default) or the built-in multi-group focus-group notes sample (`.docx`). For uploaded `.csv` / `.xlsx` tables, ATLAS exposes a **Choose Excel tab** selector for multi-sheet workbooks, auto-detects **Open-ended question column to code** (never choosing `id` or `*_id` columns), reports exact **`X written answers scanned (Y rows left this question blank)`**, and offers a choice for repeated Respondent IDs (`per_row` preserving `respondent_id` vs. `combine`). Optional facilitator names and prompt regexes sit inside a collapsed **Advanced transcript filters (optional)** expander and stay hidden when every uploaded file is a 3-column focus-group notes `.docx` in Group Mode.
+* **1. Input Data:** **Upload Custom Files** (default) or the built-in multi-group focus-group notes sample (`.docx`). For uploaded `.csv` / `.xlsx` tables, ATLAS exposes a **Choose Excel tab** selector for multi-sheet workbooks, auto-detects the **Open-ended question column to code** (skipping `id` and `*_id` columns), reports exact **`X written answers scanned (Y rows left this question blank)`**, and offers a choice for repeated Respondent IDs (`per_row` preserving `respondent_id` vs. `combine`). Optional facilitator names and prompt regexes sit inside a collapsed **Advanced transcript filters (optional)** expander and stay hidden when every uploaded file is a 3-column focus-group notes `.docx` in Group Mode.
 * **Data Type & Spelling Tolerance:** **Individual transcripts / survey responses** or **Group / summarized notes** (`1 file = 1 group`, auto-selected for 3-column focus-group notes, with optional **Include Note-Taker Observations** unchecked by default), plus opt-in **Allow minor spelling typos (useful for open-ended surveys)** (bounded Damerau-Levenshtein distance 1 on 5+ character single-word roots, off by default).
 * **2. Themes to Code:** Three collapsible drawers—**Core Evaluation Themes** (10 pre-checked GBI/social-policy outcome themes from `config/gbi_focus_group_starter.yaml`), **Optional Add-On Themes** (5 non-overlapping program delivery & policy friction themes from `config/optional_delivery_addons.yaml`), and **Upload Custom Themes (.yaml)** (Replace or Combine)—plus **Save active themes (.yaml)** whenever customized.
 * **Run Analysis:** click once after selecting files and themes to run coding, discovery, report generation, and export checks (sidebar edits are held until you click **Run Analysis**).
@@ -88,14 +88,14 @@ Installing dependencies needs a network connection; analysis does not.
 
 **Themes & Quotes**
 * **Reconciled KPI cards** adapt to **Data Type**: in **Group Mode**, **Focus Groups**, **Themes Found**, **Notes Entries Scanned** (or **Entries Scanned** with `M matched · U none`), and **Theme Matches**; in **Individual Mode**, **Analytical Units**, **Themes Found**, **Written Answers Scanned** / **Turns Scanned**, and **Theme Matches**.
-* **Theme Summary:** in Group Mode, leads with a uniform **Group × Theme Grid** (`✓` / `—`, rightmost `Groups` column `g/G`, toggle for `Notes entries per group`, optional `Hide 0-match themes`), followed by a clearly labeled **Notes Volume** horizontal bar chart, a reconciled **Theme Summary Table** (`Verbatim Quotes + Paraphrased Key Points (+ Observations) = Theme Matches`), a direct 3-button **Download Results** bar (**Download Full Report (.docx)**, **Download Theme Frequencies (.xlsx)**, **Download Direct Quotes (.csv)**), and collapsed **Excluded Questions & Session Headers** and **Note-Taker Themes Summary** drawers.
-* **Coded Evidence:** search and filter matches by theme, speaker, group, or question with highlighted spans, source provenance, evidence-type badges, and a **Quotable Verbatim Only** checkbox so paraphrases are never misquoted.
+* **Theme Summary:** in Group Mode, leads with a uniform **Group × Theme Grid** (`✓` / `—`, rightmost `Groups` column `g/G`, toggle for `Notes entries per group`, optional `Hide 0-match themes`), followed by a labeled **Notes Volume** horizontal bar chart, a reconciled **Theme Summary Table** (`Verbatim Quotes + Paraphrased Key Points (+ Observations) = Theme Matches`), a direct 3-button **Download Results** bar (**Download Full Report (.docx)**, **Download Theme Frequencies (.xlsx)**, **Download Direct Quotes (.csv)**), and collapsed **Excluded Questions & Session Headers** and **Note-Taker Themes Summary** drawers.
+* **Coded Evidence:** search and filter matches by theme, speaker, group, or question with highlighted spans, source provenance, evidence-type badges, and a **Quotable Verbatim Only** checkbox that limits the quote list to exact verbatim text.
 * **Discover Unlisted Themes:** offline **TF-IDF + NMF** (default) or **LDA** (inside collapsed **Method settings**), index-safe coverage badges (`Mostly Uncoded by Active Themes`, `Partially Uncoded`, `Mostly Covered by Active Themes`), **Most representative example**, collapsed per-cluster entry tables, and one-click **Add Theme to Active Themes** (exact whole-word matching by default).
-* **Spot-Check Matches:** flags partial-word matches, spelling-tolerance rescues, nearby negations, and short unfenced stems (clearly noting all flagged matches remain counted until excluded), exports `atlas_spot_check_report.csv`, and offers one-click **Exclude Selected Words from Theme** or **Switch Theme to Exact Whole-Word Matching**.
+* **Spot-Check Matches:** flags partial-word matches, spelling-tolerance rescues, nearby negations, and short unfenced stems (noting that all flagged matches remain counted until excluded), exports `atlas_spot_check_report.csv`, and offers one-click **Exclude Selected Words from Theme** or **Switch Theme to Exact Whole-Word Matching**.
 
 **Exports & Audit Files**
 * Organized into **Analyst Downloads** (`atlas_summary_report.docx`, `actuarial_parameter_matrix.xlsx`, `verbatim_quotes_inventory.csv`, and `coded_evidence_inventory.csv` for structured notes) and **Audit & Reproducibility Files** (live workbook integrity check, `provenance_manifest.json`, `atlas_active_codebook.yaml`, optional `atlas_typo_matches_inventory.csv`, and SHA-256 digests).
-* In **Individual Mode** (ordinary transcripts and surveys), reports per-theme units reporting, N, prevalence, `p`, Binomial SE = √(p(1 − p)/N), and a normal-approximation 95% confidence interval chart; in **Group Mode** (and structured focus-group notes), hides Binomial intervals behind an explicit statistical guardrail.
+* In **Individual Mode** (ordinary transcripts and surveys), reports per-theme units reporting, N, prevalence, `p`, Binomial SE = √(p(1 − p)/N), and a normal-approximation 95% confidence interval chart; in **Group Mode** (and structured focus-group notes), hides Binomial intervals behind a statistical guardrail.
 
 ### SOFTWARE_TEST walkthrough: survey sample × `pfl_case_study_codebook.yaml`
 
@@ -167,15 +167,14 @@ source files; compare `source_sha256` with the files on disk for that.
   guard that blocks and logs any socket use; a logged call fails the run.
 * **What Streamlit does.** The workbench is a local Streamlit web server. Both desktop launchers
   (`run.command` and `run.bat`) start it with `--server.address=localhost` and
-  `--browser.gatherUsageStats=false`, so Streamlit binds strictly to your machine's loopback interface
+  `--browser.gatherUsageStats=false`, so Streamlit binds to your machine's loopback interface
   (unreachable from other devices on a shared Wi-Fi or office network) and keeps usage statistics off.
   The offline guard is a test harness and is not active during a normal launch.
 * **What ATLAS cannot control.** Operating-system services, backup or sync software, and the browser
   itself are outside ATLAS; keep sensitive transcripts in folders that are not synced to cloud storage.
 * **Local-AI Edition routing and observation limits.**
   * *What ATLAS enforces:* `atlas_llm_client.py` allows only loopback `127.0.0.1`, `localhost` and `::1`
-    by default (an RFC1918/ULA internal host only when `ATLAS_ALLOW_INTERNAL_ENDPOINT=1` is explicitly
-    set), pins the resolved IPs, bypasses proxies, refuses redirects, rejects cloud-backed model metadata
+    by default (an RFC1918/ULA internal host only when `ATLAS_ALLOW_INTERNAL_ENDPOINT=1` is set), pins the resolved IPs, bypasses proxies, refuses redirects, rejects cloud-backed model metadata
     on `/api/tags` and `/api/show`, and checks model digest stability.
     `run_local_ai.command` and `run_local_ai.bat` set `OLLAMA_NO_CLOUD=1` and
     `OLLAMA_HOST=127.0.0.1:11434` for their own session and bind Streamlit to localhost.
