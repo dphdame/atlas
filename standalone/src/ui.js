@@ -83,6 +83,66 @@ const APP_STATE = {
   addTopicExact: true,
 };
 
+// Bumped by Reset Page so a file or theme read that is still in flight cannot
+// repopulate state that Reset just cleared.
+let loadGeneration = 0;
+
+// Reset the whole workbench back to a first-load state (inputs, theme picks, results, view).
+function resetApp() {
+  loadGeneration += 1;
+  APP_STATE.files = [];
+  APP_STATE.isFixture = false;
+  APP_STATE.groupMode = true;
+  APP_STATE.includeObservations = false;
+  APP_STATE.spellingTolerance = false;
+  APP_STATE.sheetName = "";
+  APP_STATE.textCol = "";
+  APP_STATE.idCol = "";
+  APP_STATE.speakerCol = "";
+  APP_STATE.duplicateIdPolicy = "per_row";
+  APP_STATE.tabularHasDupIds = false;
+  APP_STATE.tabularError = null;
+  APP_STATE.selectedCore = new Set(ATLAS_CORE_THEMES.map(r => r.id));
+  APP_STATE.selectedAddon = new Set();
+  APP_STATE.uploadedYamlName = "";
+  APP_STATE.uploadedYamlRules = null;
+  APP_STATE.uploadMode = "replace";
+  APP_STATE.sessionRulesOverride = null;
+  APP_STATE.sessionOverrideLabel = "";
+  APP_STATE.dirty = false;
+  APP_STATE.runError = null;
+  APP_STATE.results = null;
+  APP_STATE.runMeta = null;
+  APP_STATE.groupMatrix = null;
+  APP_STATE.excludedRows = [];
+  APP_STATE.noteTakerThemes = [];
+  APP_STATE.discovery = null;
+  APP_STATE.discoveryOverlap = null;
+  APP_STATE.discoveryK = 4;
+  APP_STATE.activeTab = "themes";
+  APP_STATE.activeSubtab = "summary";
+  APP_STATE.gridShowEntries = false;
+  APP_STATE.hideZeroThemes = false;
+  APP_STATE.evFilterTheme = "__all__";
+  APP_STATE.evFilterFile = "__all__";
+  APP_STATE.evFilterSpeaker = "__all__";
+  APP_STATE.evFilterQuestion = "__all__";
+  APP_STATE.evVerbatimOnly = false;
+  APP_STATE.evSearch = "";
+  APP_STATE.evPage = 1;
+  APP_STATE.evShowAll = false;
+  APP_STATE.scFilterPriority = "__all__";
+  APP_STATE.scFilterTheme = "__all__";
+  APP_STATE.scPage = 1;
+  APP_STATE.scShowAll = false;
+  APP_STATE.spotcheckDomainId = "";
+  APP_STATE.spotcheckSelectedWords = new Set();
+  APP_STATE.spotcheckSetExact = false;
+  APP_STATE.addTopicId = null;
+  APP_STATE.addTopicName = "";
+  APP_STATE.addTopicExact = true;
+}
+
 // ----------------------------------------------------------------------------
 // File Ingestion & Inspection
 // ----------------------------------------------------------------------------
@@ -167,6 +227,7 @@ function refreshTabularPreviewState() {
 }
 
 async function loadFilesFromUser(fileList) {
+  const gen = loadGeneration;
   APP_STATE.runError = null;
   const loaded = [];
   const usedNames = new Set();
@@ -176,8 +237,11 @@ async function loadFilesFromUser(fileList) {
     while (usedNames.has(sid)) { sid = `${file.name} (${n++})`; }
     usedNames.add(sid);
     const buf = await file.arrayBuffer();
+    if (gen !== loadGeneration) return;
     loaded.push(await inspectFileRecord(file.name, new Uint8Array(buf), sid));
+    if (gen !== loadGeneration) return;
   }
+  if (gen !== loadGeneration) return;
   APP_STATE.files = loaded;
   APP_STATE.isFixture = false;
   APP_STATE.groupMode = loaded.some(f => f.isStructuredNotes);
@@ -192,12 +256,15 @@ async function loadFilesFromUser(fileList) {
 }
 
 async function loadSampleFocusGroupNotes() {
+  const gen = loadGeneration;
   APP_STATE.runError = null;
   const loaded = [];
   for (const s of ATLAS_SAMPLE_FILES) {
     const bytes = base64ToUint8Array(s.base64);
     loaded.push(await inspectFileRecord(s.name, bytes, s.source_id));
+    if (gen !== loadGeneration) return;
   }
+  if (gen !== loadGeneration) return;
   APP_STATE.files = loaded;
   APP_STATE.isFixture = true;
   APP_STATE.groupMode = true;
@@ -433,11 +500,11 @@ function renderHorizontalBarSvg(items, valueMax, xAxisLabel, valueFormatter, opt
       : "";
     const dispLabel = dispLabels[idx];
     return `<g>` +
-      `<text x="${leftW - 12}" y="${y + 17}" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#1B2A4A">${escHtml(dispLabel)}<title>${escHtml(it.label)}</title></text>` +
+      `<text x="${leftW - 12}" y="${y + 17}" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#1B2A4A">${escHtml(dispLabel)}<title>${escHtml(it.label)}</title></text>` +
       `<rect x="${leftW}" y="${y + 4}" width="${barAreaW}" height="18" fill="#F8FAFC" rx="2"/>` +
       `<rect x="${leftW}" y="${y + 4}" width="${bw.toFixed(1)}" height="18" fill="#1B2A4A" rx="2"><title>${escHtml(it.label)}: ${escHtml(valueFormatter(it))}</title></rect>` +
       ciLine +
-      `<text x="${(leftW + bw + 8).toFixed(1)}" y="${y + 17}" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1A1A2E">${escHtml(valueFormatter(it))}</text>` +
+      `<text x="${(leftW + bw + 8).toFixed(1)}" y="${y + 17}" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1A1A2E">${escHtml(valueFormatter(it))}</text>` +
       `</g>`;
   }).join("");
 
@@ -448,7 +515,7 @@ function renderHorizontalBarSvg(items, valueMax, xAxisLabel, valueFormatter, opt
     `<rect x="0" y="0" width="${totalW}" height="${svgH}" fill="#FFFFFF"/>` +
     `${rowsSvg}` +
     `<line x1="${leftW}" y1="${axisY}" x2="${leftW + barAreaW}" y2="${axisY}" stroke="#64748B" stroke-width="1"/>` +
-    `<text x="${leftW + barAreaW / 2}" y="${axisY + 22}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A4A5A">${escHtml(xAxisLabel)}</text>` +
+    `<text x="${leftW + barAreaW / 2}" y="${axisY + 22}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#4A4A5A">${escHtml(xAxisLabel)}</text>` +
     `</svg></div>`;
 }
 
@@ -622,6 +689,11 @@ function renderSetupSection() {
               `</div></div>` : ""}
           </div>
         </details>
+
+        <div class="ed-theme-actions">
+          <button type="button" class="ed-btn-primary" id="btn-run">Run Analysis</button>
+          <button type="button" class="ed-btn-secondary" id="btn-reset-all">Reset Page</button>
+        </div>
       </div>
     </div>
   </section>`;
@@ -759,10 +831,10 @@ function renderSubtabSummary(res, meta) {
 
   const csvSpec = getCsvDownloadSpec(res);
   const dlBar = `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-primary" id="btn-dl-docx">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-xlsx">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-csv">${escHtml(csvSpec.label)}</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-svg">Download Chart (.svg)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-docx">Download Full Report (.docx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-xlsx">Download Theme Frequencies (.xlsx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-csv">${escHtml(csvSpec.label)}</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-svg">Download Chart (.svg)</button>` +
     `</div>`;
 
   const exclDrawer = APP_STATE.excludedRows.length
@@ -1071,10 +1143,10 @@ function renderExportsTab() {
   return `<h2 class="ed-h2" style="margin-top:0;">Analyst Downloads</h2>` +
     `<p class="ed-hint" style="margin-top:0;">Generated directly inside your browser from the active run snapshot.</p>` +
     `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-primary" id="btn-dl-docx-2">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-xlsx-2">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-csv-2">Download All Coded Evidence (.csv)</button>` +
-    (showSeparateVerbatim ? `<button type="button" class="ed-btn-secondary" id="btn-dl-verbatim-2">${escHtml(csvSpec.label)}</button>` : "") +
+    `<button type="button" class="ed-btn-download" id="btn-dl-docx-2">Download Full Report (.docx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-xlsx-2">Download Theme Frequencies (.xlsx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-csv-2">Download All Coded Evidence (.csv)</button>` +
+    (showSeparateVerbatim ? `<button type="button" class="ed-btn-download" id="btn-dl-verbatim-2">${escHtml(csvSpec.label)}</button>` : "") +
     `<button type="button" class="ed-btn-secondary" id="btn-dl-yaml-2">Save Active Themes (.yaml)</button>` +
     `</div>` +
     ciSection +
@@ -1085,7 +1157,7 @@ function renderExportsTab() {
     `<button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck-2">Download Spot-Check Report (.csv)</button>` +
     `</div>` +
     `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Source File</th><th>SHA-256 Digest</th></tr></thead><tbody>` +
-    Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:12px;">${escHtml(sha)}</td></tr>`).join("") +
+    Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:13.5px;">${escHtml(sha)}</td></tr>`).join("") +
     `</tbody></table></div>`;
 }
 
@@ -1128,7 +1200,6 @@ function renderAll() {
       </div>
       <div class="ed-masthead-right">
         <span class="ed-status-pill ${APP_STATE.dirty ? "is-dirty" : ""}">${escHtml(statusText)}</span>
-        <button type="button" class="ed-btn-primary" id="btn-run">Run Analysis</button>
       </div>
     </header>
     ${renderSetupSection()}
@@ -1140,7 +1211,7 @@ function renderAll() {
     <main>${mainContent}</main>
     <footer class="ed-footer">
       <span>ATLAS Standalone Browser Edition (Non-AI Deterministic Engine) · Zero External Network Calls · MIT License</span>
-      <span>Questions or help using or adapting ATLAS? Contact Victoria Cholette (<a href="https://github.com/dphdame" target="_blank" rel="noopener noreferrer">@dphdame</a> · <a href="mailto:hello@tooearlytosay.com">hello@tooearlytosay.com</a>)</span>
+      <span>Questions or help using or adapting ATLAS? (<a href="https://github.com/dphdame" target="_blank" rel="noopener noreferrer">@dphdame</a> · <a href="mailto:hello@tooearlytosay.com">hello@tooearlytosay.com</a>)</span>
     </footer>`;
 
   bindEvents();
@@ -1176,8 +1247,10 @@ function downloadSpotcheckCsv() {
 function bindEvents() {
   const $ = id => document.getElementById(id);
 
-  if ($("btn-run")) $("btn-run").onclick = () => executeAnalysis(true);
-  if ($("btn-load-sample")) $("btn-load-sample").onclick = () => loadSampleFocusGroupNotes();
+  const wireBtn = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  wireBtn("btn-run", () => executeAnalysis(true));
+  wireBtn("btn-reset-all", () => { resetApp(); renderAll(); });
+  wireBtn("btn-load-sample", () => loadSampleFocusGroupNotes());
 
   const fileInput = $("file-input");
   if (fileInput) {
@@ -1243,10 +1316,12 @@ function bindEvents() {
 
   if ($("yaml-input")) {
     $("yaml-input").onchange = async e => {
+      const gen = loadGeneration;
       const f = e.target.files && e.target.files[0];
       if (!f) return;
       try {
         const text = await f.text();
+        if (gen !== loadGeneration) return;
         const parsed = parseSimpleYaml(text);
         const rules = normalizeCodebookRules(parsed);
         if (!rules.length) throw new Error(`Uploaded theme file '${f.name}' contains no themes.`);
@@ -1256,6 +1331,7 @@ function bindEvents() {
         APP_STATE.runError = null;
         APP_STATE.dirty = true;
       } catch (err) {
+        if (gen !== loadGeneration) return;
         APP_STATE.runError = `Could not parse custom theme file: ${err.message || err}`;
       }
       renderAll();
@@ -1392,14 +1468,27 @@ function bindEvents() {
   }
 
   // Downloads
-  const doDocx = async () => {
+  const runDownload = (fn, label) => async () => {
+    if (!APP_STATE.results) {
+      APP_STATE.runError = `Run Analysis before downloading the ${label}.`;
+      renderAll();
+      return;
+    }
+    try {
+      await fn();
+    } catch (err) {
+      APP_STATE.runError = `Could not generate the ${label}: ${err && err.message ? err.message : err}`;
+      renderAll();
+    }
+  };
+  const doDocx = runDownload(async () => {
     const blob = await buildSummaryReportDocx(APP_STATE.results, APP_STATE.runMeta, APP_STATE.groupMatrix, APP_STATE.discovery, APP_STATE.discoveryOverlap, APP_STATE.excludedRows);
-    triggerDownload(blob, "atlas_summary_report.docx");
-  };
-  const doXlsx = async () => {
+    triggerDownload(blob, "atlas_summary_report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  }, "Word report (.docx)");
+  const doXlsx = runDownload(async () => {
     const blob = await buildFrequenciesXlsx(APP_STATE.results, APP_STATE.runMeta);
-    triggerDownload(blob, "atlas_theme_frequencies.xlsx");
-  };
+    triggerDownload(blob, "atlas_theme_frequencies.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }, "Excel workbook (.xlsx)");
   const doManifest = () => {
     const mf = buildProvenanceManifest(APP_STATE.results, APP_STATE.runMeta);
     triggerDownload(JSON.stringify(mf, null, 2) + "\n", "provenance_manifest.json", "application/json;charset=utf-8");

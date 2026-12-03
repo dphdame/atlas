@@ -35,7 +35,7 @@ body {
   max-width: 1240px;
   margin: 0 auto;
   line-height: 1.5;
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 /* Open Typographic Masthead (Concept 2 — Zero Boxy Colored Bar) */
@@ -51,7 +51,7 @@ body {
 }
 .ed-eyebrow {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ui-ink-muted);
@@ -66,7 +66,7 @@ body {
   line-height: 1.15;
 }
 .ed-subtitle {
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--ui-ink-muted);
   margin-top: 4px;
 }
@@ -78,7 +78,7 @@ body {
 }
 .ed-status-pill {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--ui-teal-verified);
   font-weight: 600;
 }
@@ -92,7 +92,7 @@ body {
   color: #FFFFFF;
   border: 1.5px solid var(--ui-navy);
   padding: 10px 20px;
-  font-size: 13.5px;
+  font-size: 15.5px;
   font-weight: 600;
   border-radius: 3px;
   cursor: pointer;
@@ -105,8 +105,8 @@ body {
   background: #FFFFFF;
   color: var(--ui-navy);
   border: 1.5px solid var(--ui-navy);
-  padding: 8px 14px;
-  font-size: 13px;
+  padding: 9px 16px;
+  font-size: 15px;
   font-weight: 600;
   border-radius: 3px;
   cursor: pointer;
@@ -114,11 +114,30 @@ body {
 .ed-btn-secondary:hover { background: var(--ui-surface-tint); }
 .ed-btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* Download buttons — every export reads as an active, pressable control */
+.ed-btn-download {
+  background: var(--ui-blue);
+  color: #FFFFFF;
+  border: 1.5px solid var(--ui-blue);
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.ed-btn-download:hover {
+  background: var(--ui-navy);
+  border-color: var(--ui-navy);
+}
+.ed-btn-download:active { background: var(--ui-navy-hover); }
+.ed-btn-download:disabled { opacity: 0.45; cursor: not-allowed; }
+
 .ed-text-btn {
   background: none;
   border: none;
   color: var(--ui-blue);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -150,7 +169,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 .ed-gutter-index {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -165,7 +184,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   margin-bottom: 4px;
 }
 .ed-gutter-note {
-  font-size: 12.5px;
+  font-size: 14.5px;
   color: var(--ui-ink-muted);
   line-height: 1.45;
 }
@@ -190,7 +209,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   display: inline-block;
   color: var(--ui-navy);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 15.5px;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -208,8 +227,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 10px;
-  font-size: 12.5px;
+  padding: 4px 10px;
+  font-size: 14.5px;
   border: 1px solid var(--ui-table-line);
   border-radius: 3px;
   background: var(--ui-surface-soft);
@@ -217,7 +236,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 .ed-chip-tag {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
+  font-size: 13px;
   text-transform: uppercase;
   color: var(--ui-slate);
 }
@@ -227,7 +246,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   color: var(--ui-rust-label);
   font-weight: 700;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1;
 }
 
@@ -249,7 +268,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13.5px;
+  font-size: 15.5px;
   color: var(--ui-ink);
   cursor: pointer;
 }
@@ -260,7 +279,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   cursor: pointer;
 }
 .ed-hint {
-  font-size: 12.5px;
+  font-size: 14.5px;
   color: var(--ui-ink-muted);
   margin-top: 6px;
 }
@@ -272,7 +291,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 .ed-inline-field label {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ui-ink-muted);
@@ -281,8 +300,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   border: none;
   border-bottom: 2px solid var(--ui-navy);
   background: transparent;
-  padding: 5px 4px;
-  font-size: 13.5px;
+  padding: 6px 4px;
+  font-size: 15.5px;
   color: var(--ui-ink);
   font-family: inherit;
 }
@@ -315,8 +334,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   cursor: pointer;
   font-weight: 600;
   color: var(--ui-navy);
-  padding: 4px 0;
-  font-size: 14px;
+  padding: 5px 0;
+  font-size: 15.5px;
 }
 .ed-drawer > summary::-webkit-details-marker { display: none; }
 .ed-drawer > summary::before {
@@ -345,13 +364,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   margin-bottom: 4px;
 }
 
+/* 02 Theme Rules bottom action bar — Run Analysis + Reset Page */
+.ed-theme-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ui-hairline);
+}
+
 /* Banners (Strictly Navy / Teal / Rust — Never Traffic-Light Green/Yellow) */
 .ed-notice {
   padding: 10px 14px;
   border-left: 3px solid var(--ui-navy);
   background: var(--ui-surface-soft);
   margin-bottom: 16px;
-  font-size: 13.5px;
+  font-size: 15.5px;
   color: var(--ui-ink);
 }
 .ed-notice.teal {
@@ -377,8 +407,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   border: none;
   border-bottom: 3px solid transparent;
   margin-bottom: -2px;
-  padding: 8px 2px;
-  font-size: 14.5px;
+  padding: 9px 2px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--ui-ink-muted);
   cursor: pointer;
@@ -401,8 +431,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   border: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  padding: 7px 2px;
-  font-size: 13.5px;
+  padding: 8px 2px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ui-ink-muted);
   cursor: pointer;
@@ -429,7 +459,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .ed-kpi:last-child { border-right: none; }
 .ed-kpi-label {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--ui-ink-muted);
@@ -443,7 +473,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   margin: 4px 0 2px 0;
 }
 .ed-kpi-sub {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--ui-ink-muted);
 }
 
@@ -472,14 +502,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 table.ed-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 15px;
   text-align: left;
 }
 table.ed-table thead th {
   border-bottom: 2px solid var(--ui-navy);
   padding: 9px 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ui-navy);
@@ -513,7 +543,7 @@ table.ed-grid {
 }
 table.ed-grid th {
   padding: 8px 10px;
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--ui-navy);
   text-align: center;
@@ -531,14 +561,14 @@ table.ed-grid th.groups-col {
 table.ed-grid td.theme-name {
   font-weight: 600;
   color: var(--ui-navy);
-  font-size: 13.5px;
+  font-size: 15px;
   padding: 8px 12px 8px 2px;
   border-bottom: 1px solid var(--ui-hairline);
 }
 table.ed-grid td.tile {
   text-align: center;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 15.5px;
   padding: 9px 10px;
   border-radius: 3px;
   font-variant-numeric: tabular-nums;
@@ -587,9 +617,9 @@ table.ed-grid td.tile.summary {
 .ed-badge {
   display: inline-block;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 3px 8px;
   border-radius: 3px;
   border: 1px solid var(--ui-table-line);
 }
@@ -599,7 +629,7 @@ table.ed-grid td.tile.summary {
 .ed-badge.theme-pill { background: var(--ui-surface-tint); color: var(--ui-navy); border-color: var(--ui-table-line); }
 
 .ed-quote-text {
-  font-size: 14.5px;
+  font-size: 16px;
   color: var(--ui-ink);
   line-height: 1.55;
   margin: 4px 0 6px 0;
@@ -613,7 +643,7 @@ table.ed-grid td.tile.summary {
 }
 .ed-provenance {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 13.5px;
   color: var(--ui-ink-muted);
 }
 
@@ -631,7 +661,7 @@ table.ed-grid td.tile.summary {
 }
 .ed-pager-status {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--ui-ink-muted);
 }
 .ed-pager-actions {
@@ -641,8 +671,8 @@ table.ed-grid td.tile.summary {
   gap: 8px;
 }
 .ed-pager-actions .ed-btn-secondary {
-  padding: 5px 12px;
-  font-size: 12.5px;
+  padding: 6px 12px;
+  font-size: 14.5px;
 }
 
 /* Discovery Cluster Row */
@@ -662,7 +692,7 @@ table.ed-grid td.tile.summary {
 }
 .ed-keywords {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--ui-slate);
   margin: 6px 0 10px 0;
 }
@@ -682,7 +712,7 @@ table.ed-grid td.tile.summary {
   border: 1px solid var(--ui-table-line);
   border-radius: 3px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: 14.5px;
   cursor: pointer;
 }
 .ed-word-pill input { accent-color: var(--ui-rust-action); }
@@ -694,7 +724,7 @@ table.ed-grid td.tile.summary {
   margin: 10px 0 6px 0;
 }
 .ed-chart-summary {
-  font-size: 12.5px;
+  font-size: 14.5px;
   color: var(--ui-ink-muted);
   border-left: 2px solid var(--ui-table-line);
   padding-left: 10px;
@@ -706,7 +736,7 @@ table.ed-grid td.tile.summary {
   margin-top: 40px;
   padding-top: 14px;
   border-top: 1px solid var(--ui-hairline);
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--ui-ink-muted);
   display: flex;
   justify-content: space-between;
@@ -3705,6 +3735,66 @@ const APP_STATE = {
   addTopicExact: true,
 };
 
+// Bumped by Reset Page so a file or theme read that is still in flight cannot
+// repopulate state that Reset just cleared.
+let loadGeneration = 0;
+
+// Reset the whole workbench back to a first-load state (inputs, theme picks, results, view).
+function resetApp() {
+  loadGeneration += 1;
+  APP_STATE.files = [];
+  APP_STATE.isFixture = false;
+  APP_STATE.groupMode = true;
+  APP_STATE.includeObservations = false;
+  APP_STATE.spellingTolerance = false;
+  APP_STATE.sheetName = "";
+  APP_STATE.textCol = "";
+  APP_STATE.idCol = "";
+  APP_STATE.speakerCol = "";
+  APP_STATE.duplicateIdPolicy = "per_row";
+  APP_STATE.tabularHasDupIds = false;
+  APP_STATE.tabularError = null;
+  APP_STATE.selectedCore = new Set(ATLAS_CORE_THEMES.map(r => r.id));
+  APP_STATE.selectedAddon = new Set();
+  APP_STATE.uploadedYamlName = "";
+  APP_STATE.uploadedYamlRules = null;
+  APP_STATE.uploadMode = "replace";
+  APP_STATE.sessionRulesOverride = null;
+  APP_STATE.sessionOverrideLabel = "";
+  APP_STATE.dirty = false;
+  APP_STATE.runError = null;
+  APP_STATE.results = null;
+  APP_STATE.runMeta = null;
+  APP_STATE.groupMatrix = null;
+  APP_STATE.excludedRows = [];
+  APP_STATE.noteTakerThemes = [];
+  APP_STATE.discovery = null;
+  APP_STATE.discoveryOverlap = null;
+  APP_STATE.discoveryK = 4;
+  APP_STATE.activeTab = "themes";
+  APP_STATE.activeSubtab = "summary";
+  APP_STATE.gridShowEntries = false;
+  APP_STATE.hideZeroThemes = false;
+  APP_STATE.evFilterTheme = "__all__";
+  APP_STATE.evFilterFile = "__all__";
+  APP_STATE.evFilterSpeaker = "__all__";
+  APP_STATE.evFilterQuestion = "__all__";
+  APP_STATE.evVerbatimOnly = false;
+  APP_STATE.evSearch = "";
+  APP_STATE.evPage = 1;
+  APP_STATE.evShowAll = false;
+  APP_STATE.scFilterPriority = "__all__";
+  APP_STATE.scFilterTheme = "__all__";
+  APP_STATE.scPage = 1;
+  APP_STATE.scShowAll = false;
+  APP_STATE.spotcheckDomainId = "";
+  APP_STATE.spotcheckSelectedWords = new Set();
+  APP_STATE.spotcheckSetExact = false;
+  APP_STATE.addTopicId = null;
+  APP_STATE.addTopicName = "";
+  APP_STATE.addTopicExact = true;
+}
+
 // ----------------------------------------------------------------------------
 // File Ingestion & Inspection
 // ----------------------------------------------------------------------------
@@ -3789,6 +3879,7 @@ function refreshTabularPreviewState() {
 }
 
 async function loadFilesFromUser(fileList) {
+  const gen = loadGeneration;
   APP_STATE.runError = null;
   const loaded = [];
   const usedNames = new Set();
@@ -3798,8 +3889,11 @@ async function loadFilesFromUser(fileList) {
     while (usedNames.has(sid)) { sid = `${file.name} (${n++})`; }
     usedNames.add(sid);
     const buf = await file.arrayBuffer();
+    if (gen !== loadGeneration) return;
     loaded.push(await inspectFileRecord(file.name, new Uint8Array(buf), sid));
+    if (gen !== loadGeneration) return;
   }
+  if (gen !== loadGeneration) return;
   APP_STATE.files = loaded;
   APP_STATE.isFixture = false;
   APP_STATE.groupMode = loaded.some(f => f.isStructuredNotes);
@@ -3814,12 +3908,15 @@ async function loadFilesFromUser(fileList) {
 }
 
 async function loadSampleFocusGroupNotes() {
+  const gen = loadGeneration;
   APP_STATE.runError = null;
   const loaded = [];
   for (const s of ATLAS_SAMPLE_FILES) {
     const bytes = base64ToUint8Array(s.base64);
     loaded.push(await inspectFileRecord(s.name, bytes, s.source_id));
+    if (gen !== loadGeneration) return;
   }
+  if (gen !== loadGeneration) return;
   APP_STATE.files = loaded;
   APP_STATE.isFixture = true;
   APP_STATE.groupMode = true;
@@ -4055,11 +4152,11 @@ function renderHorizontalBarSvg(items, valueMax, xAxisLabel, valueFormatter, opt
       : "";
     const dispLabel = dispLabels[idx];
     return `<g>` +
-      `<text x="${leftW - 12}" y="${y + 17}" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#1B2A4A">${escHtml(dispLabel)}<title>${escHtml(it.label)}</title></text>` +
+      `<text x="${leftW - 12}" y="${y + 17}" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#1B2A4A">${escHtml(dispLabel)}<title>${escHtml(it.label)}</title></text>` +
       `<rect x="${leftW}" y="${y + 4}" width="${barAreaW}" height="18" fill="#F8FAFC" rx="2"/>` +
       `<rect x="${leftW}" y="${y + 4}" width="${bw.toFixed(1)}" height="18" fill="#1B2A4A" rx="2"><title>${escHtml(it.label)}: ${escHtml(valueFormatter(it))}</title></rect>` +
       ciLine +
-      `<text x="${(leftW + bw + 8).toFixed(1)}" y="${y + 17}" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1A1A2E">${escHtml(valueFormatter(it))}</text>` +
+      `<text x="${(leftW + bw + 8).toFixed(1)}" y="${y + 17}" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1A1A2E">${escHtml(valueFormatter(it))}</text>` +
       `</g>`;
   }).join("");
 
@@ -4070,7 +4167,7 @@ function renderHorizontalBarSvg(items, valueMax, xAxisLabel, valueFormatter, opt
     `<rect x="0" y="0" width="${totalW}" height="${svgH}" fill="#FFFFFF"/>` +
     `${rowsSvg}` +
     `<line x1="${leftW}" y1="${axisY}" x2="${leftW + barAreaW}" y2="${axisY}" stroke="#64748B" stroke-width="1"/>` +
-    `<text x="${leftW + barAreaW / 2}" y="${axisY + 22}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A4A5A">${escHtml(xAxisLabel)}</text>` +
+    `<text x="${leftW + barAreaW / 2}" y="${axisY + 22}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#4A4A5A">${escHtml(xAxisLabel)}</text>` +
     `</svg></div>`;
 }
 
@@ -4244,6 +4341,11 @@ function renderSetupSection() {
               `</div></div>` : ""}
           </div>
         </details>
+
+        <div class="ed-theme-actions">
+          <button type="button" class="ed-btn-primary" id="btn-run">Run Analysis</button>
+          <button type="button" class="ed-btn-secondary" id="btn-reset-all">Reset Page</button>
+        </div>
       </div>
     </div>
   </section>`;
@@ -4381,10 +4483,10 @@ function renderSubtabSummary(res, meta) {
 
   const csvSpec = getCsvDownloadSpec(res);
   const dlBar = `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-primary" id="btn-dl-docx">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-xlsx">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-csv">${escHtml(csvSpec.label)}</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-svg">Download Chart (.svg)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-docx">Download Full Report (.docx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-xlsx">Download Theme Frequencies (.xlsx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-csv">${escHtml(csvSpec.label)}</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-svg">Download Chart (.svg)</button>` +
     `</div>`;
 
   const exclDrawer = APP_STATE.excludedRows.length
@@ -4693,10 +4795,10 @@ function renderExportsTab() {
   return `<h2 class="ed-h2" style="margin-top:0;">Analyst Downloads</h2>` +
     `<p class="ed-hint" style="margin-top:0;">Generated directly inside your browser from the active run snapshot.</p>` +
     `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-primary" id="btn-dl-docx-2">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-xlsx-2">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-csv-2">Download All Coded Evidence (.csv)</button>` +
-    (showSeparateVerbatim ? `<button type="button" class="ed-btn-secondary" id="btn-dl-verbatim-2">${escHtml(csvSpec.label)}</button>` : "") +
+    `<button type="button" class="ed-btn-download" id="btn-dl-docx-2">Download Full Report (.docx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-xlsx-2">Download Theme Frequencies (.xlsx)</button>` +
+    `<button type="button" class="ed-btn-download" id="btn-dl-csv-2">Download All Coded Evidence (.csv)</button>` +
+    (showSeparateVerbatim ? `<button type="button" class="ed-btn-download" id="btn-dl-verbatim-2">${escHtml(csvSpec.label)}</button>` : "") +
     `<button type="button" class="ed-btn-secondary" id="btn-dl-yaml-2">Save Active Themes (.yaml)</button>` +
     `</div>` +
     ciSection +
@@ -4707,7 +4809,7 @@ function renderExportsTab() {
     `<button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck-2">Download Spot-Check Report (.csv)</button>` +
     `</div>` +
     `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Source File</th><th>SHA-256 Digest</th></tr></thead><tbody>` +
-    Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:12px;">${escHtml(sha)}</td></tr>`).join("") +
+    Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:13.5px;">${escHtml(sha)}</td></tr>`).join("") +
     `</tbody></table></div>`;
 }
 
@@ -4750,7 +4852,6 @@ function renderAll() {
       </div>
       <div class="ed-masthead-right">
         <span class="ed-status-pill ${APP_STATE.dirty ? "is-dirty" : ""}">${escHtml(statusText)}</span>
-        <button type="button" class="ed-btn-primary" id="btn-run">Run Analysis</button>
       </div>
     </header>
     ${renderSetupSection()}
@@ -4762,7 +4863,7 @@ function renderAll() {
     <main>${mainContent}</main>
     <footer class="ed-footer">
       <span>ATLAS Standalone Browser Edition (Non-AI Deterministic Engine) · Zero External Network Calls · MIT License</span>
-      <span>Questions or help using or adapting ATLAS? Contact Victoria Cholette (<a href="https://github.com/dphdame" target="_blank" rel="noopener noreferrer">@dphdame</a> · <a href="mailto:hello@tooearlytosay.com">hello@tooearlytosay.com</a>)</span>
+      <span>Questions or help using or adapting ATLAS? (<a href="https://github.com/dphdame" target="_blank" rel="noopener noreferrer">@dphdame</a> · <a href="mailto:hello@tooearlytosay.com">hello@tooearlytosay.com</a>)</span>
     </footer>`;
 
   bindEvents();
@@ -4798,8 +4899,10 @@ function downloadSpotcheckCsv() {
 function bindEvents() {
   const $ = id => document.getElementById(id);
 
-  if ($("btn-run")) $("btn-run").onclick = () => executeAnalysis(true);
-  if ($("btn-load-sample")) $("btn-load-sample").onclick = () => loadSampleFocusGroupNotes();
+  const wireBtn = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  wireBtn("btn-run", () => executeAnalysis(true));
+  wireBtn("btn-reset-all", () => { resetApp(); renderAll(); });
+  wireBtn("btn-load-sample", () => loadSampleFocusGroupNotes());
 
   const fileInput = $("file-input");
   if (fileInput) {
@@ -4865,10 +4968,12 @@ function bindEvents() {
 
   if ($("yaml-input")) {
     $("yaml-input").onchange = async e => {
+      const gen = loadGeneration;
       const f = e.target.files && e.target.files[0];
       if (!f) return;
       try {
         const text = await f.text();
+        if (gen !== loadGeneration) return;
         const parsed = parseSimpleYaml(text);
         const rules = normalizeCodebookRules(parsed);
         if (!rules.length) throw new Error(`Uploaded theme file '${f.name}' contains no themes.`);
@@ -4878,6 +4983,7 @@ function bindEvents() {
         APP_STATE.runError = null;
         APP_STATE.dirty = true;
       } catch (err) {
+        if (gen !== loadGeneration) return;
         APP_STATE.runError = `Could not parse custom theme file: ${err.message || err}`;
       }
       renderAll();
@@ -5014,14 +5120,27 @@ function bindEvents() {
   }
 
   // Downloads
-  const doDocx = async () => {
+  const runDownload = (fn, label) => async () => {
+    if (!APP_STATE.results) {
+      APP_STATE.runError = `Run Analysis before downloading the ${label}.`;
+      renderAll();
+      return;
+    }
+    try {
+      await fn();
+    } catch (err) {
+      APP_STATE.runError = `Could not generate the ${label}: ${err && err.message ? err.message : err}`;
+      renderAll();
+    }
+  };
+  const doDocx = runDownload(async () => {
     const blob = await buildSummaryReportDocx(APP_STATE.results, APP_STATE.runMeta, APP_STATE.groupMatrix, APP_STATE.discovery, APP_STATE.discoveryOverlap, APP_STATE.excludedRows);
-    triggerDownload(blob, "atlas_summary_report.docx");
-  };
-  const doXlsx = async () => {
+    triggerDownload(blob, "atlas_summary_report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  }, "Word report (.docx)");
+  const doXlsx = runDownload(async () => {
     const blob = await buildFrequenciesXlsx(APP_STATE.results, APP_STATE.runMeta);
-    triggerDownload(blob, "atlas_theme_frequencies.xlsx");
-  };
+    triggerDownload(blob, "atlas_theme_frequencies.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }, "Excel workbook (.xlsx)");
   const doManifest = () => {
     const mf = buildProvenanceManifest(APP_STATE.results, APP_STATE.runMeta);
     triggerDownload(JSON.stringify(mf, null, 2) + "\n", "provenance_manifest.json", "application/json;charset=utf-8");
