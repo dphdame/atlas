@@ -1,6 +1,6 @@
 # ATLAS Local-AI Guide
 
-**Plain-English qualitative analysis on your own computer — with word-for-word quote protection and local-only AI routing.**
+**Plain-English qualitative analysis on your own computer — with word-for-word quote protection and loopback-default AI routing.**
 
 ---
 
@@ -21,7 +21,7 @@ The core ATLAS workbench codes your files with word lists that you can read and 
 
 ## 2. How ATLAS Protects Your Files and Quotes
 
-* **Runs on your computer's local address:** By default, ATLAS sends text only to your computer's local AI address (`http://127.0.0.1:11434`). It refuses cloud AI addresses and rejects cloud-backed Ollama models before sending any file text. *(ATLAS does not check your computer's Wi-Fi or firewall settings; see the Technical Appendix for full routing details.)*
+* **Runs on your computer's local address:** By default, ATLAS routes its AI requests to your computer's local AI address (`http://127.0.0.1:11434`) and rejects any non-loopback address *unless* you explicitly set `ATLAS_ALLOW_INTERNAL_ENDPOINT=1` to permit a single RFC1918/ULA internal host. It also rejects cloud-backed Ollama models before sending any file text. The launcher binds the workbench to localhost and exports `OLLAMA_NO_CLOUD=1` for its own session, but ATLAS cannot inspect or modify the environment of an Ollama daemon that is already running. To enforce `OLLAMA_NO_CLOUD=1` inside Ollama itself, restart it with `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve` on macOS/Linux, or set both as system environment variables and restart Ollama on Windows. *(ATLAS does not check your computer's Wi-Fi or firewall settings; see the Technical Appendix for full routing details.)*
 * **No silent changes to your word-list counts:** Your word-list (non-AI) tabs, counts, and Excel `Empirical Frequencies` sheet stay untouched. If you never click **Run AI Helper Analysis**, ATLAS makes zero AI calls. When you pick a different plain-English theme starter for the AI helper, ATLAS runs the word-list table on that same theme library so one report never mixes two unrelated theme sets.
 * **Exact word-for-word quotes:** ATLAS numbers every sentence (`[S1]`, `[S2]`, …) before the AI reads it. The AI returns only sentence numbers. ATLAS then copies the exact characters straight from your original file. Any AI answer with a wrong sentence number, a facilitator prompt, or missing evidence is moved to **Quote Check (Held-Back Items)** so it never enters your report.
 * **Hidden safety test sentence:** Before including AI results in the main report, ATLAS runs hidden safety test sentences across every AI step to check that the local model ignores fake instructions inside untrusted text. If any safety check fails — or if you switch the safety check off — AI sections are held out of the Front Half of your Word report.
@@ -43,7 +43,7 @@ The core ATLAS workbench codes your files with word lists that you can read and 
 * **macOS / Linux:** Double-click `run_local_ai.command` (or run `./run_local_ai.command` in Terminal).
 * **Windows:** Double-click `run_local_ai.bat`.
 
-The launcher checks that local Ollama is running on `127.0.0.1:11434`, sets `OLLAMA_NO_CLOUD=1`, binds the workbench strictly to `localhost`, and opens ATLAS in your browser.
+The launcher checks that local Ollama is running on `127.0.0.1:11434`, sets `OLLAMA_NO_CLOUD=1` and `OLLAMA_HOST=127.0.0.1:11434` for its own session, binds the workbench strictly to `localhost`, and opens ATLAS in your browser. It cannot inspect or modify an Ollama daemon that is already running: to enforce `OLLAMA_NO_CLOUD=1` inside Ollama itself, restart it with `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve` on macOS/Linux, or set both as system environment variables and restart Ollama on Windows.
 
 ### Step 3: Run your project
 1. Upload your files in the left sidebar (`.docx`, `.vtt`, `.srt`, `.txt`, `.md`, `.csv`, or `.xlsx`) and pick your **Data Type** (**Individual** vs. **Group / summarized notes**).
@@ -92,7 +92,77 @@ Inside **Word List vs. AI & Check**, you can upload a small `.csv` of rows you c
 
 ---
 
-## 6. Technical Appendix (Architecture, Security & Provenance)
+## 6. Evaluation Evidence & Measurement Limits
+
+This section keeps two kinds of evidence apart: authentic public-corpus evaluation, and the controlled
+`SOFTWARE_TEST` suite that only exercises software mechanics.
+
+**Where these figures come from (provenance and reproduction).** The public-corpus, synthetic
+mechanics, repeatability, and network-observation figures below were recorded from runs of
+`scripts/run_local_ai_qualification.py` (`--suite real`, `--suite n120`, and `--suite r5`) and
+`scripts/run_local_ai_screentests.py` (3 live Playwright browser runs) with `qwen2.5:14b` on Ollama
+0.40.18, each with continuous 1-second `lsof` process-socket polling active. For `--suite real`, the
+pinned external inputs are the CFPB consumer-complaint validation file (`n = 225`) and the California
+DHCS public comments (`n = 32`). The qualification script writes its JSON result files to
+`$ATLAS_QUAL_OUT_DIR` (a temporary directory by default). Those result files and the external
+benchmark corpora are not bundled in this repository, so the figures below are recorded values from
+those runs rather than files a reader can open here. To reproduce them on your own hardware, place
+the pinned corpora at `$ATLAS_BENCHMARK_DIR`, start Ollama with the same model, and run the three
+`--suite` modes plus `scripts/run_local_ai_screentests.py`; treat the figures as indicative until
+you have reproduced them. Results are model- and hardware-specific.
+
+### 6.1 Authentic Public Corpora (qwen2.5:14b via Ollama 0.40.18)
+
+These runs use real public documents, not synthetic fixtures.
+
+* **CFPB Consumer Complaints (n = 225, max 30,199 chars, 0 truncated, 8.63s mean per record):**
+  1,744/1,744 (100.0%) exact verbatim byte matches (10 claims quarantined), and the prompt-injection
+  canary passed. On single-label topic coding against the ATLAS deterministic A1 baseline,
+  chance-corrected agreement (Cohen's kappa) rose from 0.6526 to 0.7447 (Delta kappa = +0.092,
+  95% CI [+0.027, +0.172], two-sided paired permutation p = 0.014 over 9,999 permutations —
+  statistically significant), with coverage rising from 90.7% to 99.6%. Over the same 225 narratives,
+  single-label macro-F1 moved from 0.7483 to 0.7987 (Delta macro-F1 = +0.050, 95% CI [-0.005, +0.112],
+  p = 0.086 — not statistically significant at p < 0.05 because the 95% CI crosses zero). Empirical
+  precision (82.7% single-label macro-precision; 78.9% multi-label macro-precision vs. 60.3%
+  deterministic) remains below the 90% synthetic stretch target.
+* **California DHCS Public Comments (n = 32, 0 truncated):** 76/76 (100.0%) exact verbatim byte matches
+  (43 grounded assignments, 0 quarantined), and the prompt-injection canary passed.
+* **Explicit scope limit:** Neither CFPB nor DHCS has human gold labels for Feature 1b (framing),
+  Feature 2 (consensus/dissent), Feature 3 (group/time comparison matrix), or Feature 4
+  (participant-reported causal pathways). Those capabilities lack real-corpus accuracy evaluation here;
+  analysts should use the built-in CSV calibration check (Section 5) on their own hand-coded sample.
+
+### 6.2 Controlled SOFTWARE_TEST Suite (software mechanics & repeatability only — NOT empirical real-world performance)
+
+* **Multi-domain synthetic fixture (`data/samples/software_test_local_ai_120.json`, n = 120 across 6
+  domains):** Topics micro-F1 0.9706 (0/18 off-topic/injection bypasses), Framing accuracy 88.9%
+  (kappa = 0.8336, 0 polite-complaint flips), Consensus/Dissent F1 = 0.8777 (P = 0.9104, R = 0.8472,
+  zero fabricated dissent on unanimous probes), Comparison Matrix 24/24 exact cells, Reported Pathways
+  F1 = 0.8814 (P = 0.9630, R = 0.8125, 100% labeled participant-reported, 18 invalid/ambiguous claims
+  quarantined).
+* **Repeatability (R = 5 full runs, 600 coded decisions):** 100% exact match across all 5 runs
+  (min pairwise Jaccard = 1.0).
+* **Live browser checks (R = 3 sessions):** 3/3 passed with 0 external browser requests and 0
+  console/page errors, checking framing-change stale warnings, human calibration CSV uploads
+  (kappa = 1.0 over 4 paired and 2 abstained items persisted in manifest and Word), Group Mode
+  guardrails, and both Excel workbook checkers.
+* **Documented minor software/fixture limitations:** (1) ambiguous multi-coordinator causal sentences
+  intentionally quarantine for human review (currently logging generic reason code
+  `reversed_cause_effect_direction`), and (2) row 13 of
+  `data/samples/software_test_local_ai_120.json` carries a negative gold label despite explicit
+  "made me" wording, accounting for the single synthetic false positive in Feature 4.
+
+### 6.3 Network Observation Limits
+
+Across all live test suites (7,486 continuous 1-second `lsof` process-socket polls: 1,992 real-data,
+803 n = 120, 4,224 R = 5 repeatability, and 467 browser runs), 0 established non-loopback connections
+were observed for the app or Ollama, and 0 external browser requests occurred. Note explicitly that
+1-second polling cannot prove the absence of a sub-second transient connection between samples, and
+ATLAS cannot enforce `OLLAMA_NO_CLOUD=1` on an externally started Ollama daemon.
+
+---
+
+## 7. Technical Appendix (Architecture, Security & Provenance)
 
 ### Module Layout
 * `atlas_ai_types.py`: Frozen dataclasses and strict enums (`CodebookV21`, `FramingConfig`, `TopicAssignment`, `ConsensusFinding`, `ComparisonMatrix`, `ReportedPathway`, `CalibrationReport`, `Batch`). Zero network imports.

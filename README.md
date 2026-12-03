@@ -19,18 +19,29 @@ recordings exported as text, and open-ended survey tables into counts that can b
 * **Export** an `.xlsx` parameter matrix whose prevalence cells carry an `ATLAS VERIFICATION AUDIT STAMP`
   comment, a `provenance_manifest.json`, and a verbatim quote inventory, then re-verify the workbook
   against the manifest (`AtlasEngine.verify_workbook_integrity`).
-* **Optional Local-AI Edition (`local_ai` branch):** Opt-in **AI Helper (On This Computer)** tab backed
-  strictly by local Ollama (`127.0.0.1:11434`, `OLLAMA_NO_CLOUD=1`) adding plain-English themes + configurable
+* **Optional Local-AI Edition (`local_ai` branch):** Opt-in **AI Helper (On This Computer)** tab that sends
+  its HTTP calls to Ollama on loopback `127.0.0.1:11434` by default, rejects cloud-backed Ollama model
+  metadata, and sets `OLLAMA_NO_CLOUD=1` for its own launcher session. ATLAS cannot inspect or alter the
+  environment of an Ollama daemon that is already running (see
+  [Privacy and network use](#privacy-and-network-use) and the
+  [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md)). It adds plain-English themes + configurable
   framing, shared vs. minority views, cross-group/over-time comparisons, participant-reported cause-and-effect
   pathways, sentence-number verbatim grounding (`[S1]..[Sk]`), Cohen's kappa calibration, and audited Excel/Word
   exports. See [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md).
 
-Parsing, coding, discovery and export all run on the local machine, and ATLAS code makes no network
-requests; see [Privacy and network use](#privacy-and-network-use) for what that does and does not cover.
+Parsing, coding, discovery and export in the deterministic workflow all run on the local machine, and that
+code makes no network requests. The optional Local-AI helper is separate: it makes HTTP requests to its
+configured Ollama endpoint (loopback `127.0.0.1:11434` by default); see
+[Privacy and network use](#privacy-and-network-use) for what that does and does not cover.
 
-> **About the numbers in this repository.** Every count, quote and figure in this README and in `docs/`
-> comes from the built-in `SOFTWARE_TEST` fixtures in `data/samples/`. They demonstrate software
-> mechanics only and are not empirical research findings.
+> **About the numbers in this repository.** Every count, quote and figure in this README and in the
+> deterministic guides comes from the built-in `SOFTWARE_TEST` fixtures in `data/samples/`. They
+> demonstrate software mechanics only and are not empirical research findings. Authentic public-corpus
+> evaluation metrics (CFPB, n = 225, and California DHCS, n = 32) and their statistical and measurement
+> limits are reported separately and explicitly labeled in the
+> [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md). That guide also states where those figures come
+> from and how to reproduce them; they are recorded from a qualification run and the result files are not
+> bundled in this repository.
 
 ![Flow diagram of the ATLAS pipeline from transcript and table inputs through UniversalTranscriptParser, then atlas_discover topic discovery alongside AtlasEngine codebook matching, to exports checked by verify_workbook_integrity](docs/figures/atlas_pipeline_architecture.png)
 
@@ -161,6 +172,21 @@ source files; compare `source_sha256` with the files on disk for that.
   The offline guard is a test harness and is not active during a normal launch.
 * **What ATLAS cannot control.** Operating-system services, backup or sync software, and the browser
   itself are outside ATLAS; keep sensitive transcripts in folders that are not synced to cloud storage.
+* **Local-AI Edition routing and observation limits.**
+  * *What ATLAS enforces:* `atlas_llm_client.py` allows only loopback `127.0.0.1`, `localhost` and `::1`
+    by default (an RFC1918/ULA internal host only when `ATLAS_ALLOW_INTERNAL_ENDPOINT=1` is explicitly
+    set), pins the resolved IPs, bypasses proxies, refuses redirects, rejects cloud-backed model metadata
+    on `/api/tags` and `/api/show`, and checks model digest stability.
+    `run_local_ai.command` and `run_local_ai.bat` set `OLLAMA_NO_CLOUD=1` and
+    `OLLAMA_HOST=127.0.0.1:11434` for their own session and bind Streamlit to localhost.
+  * *What remains outside ATLAS's control:* setting `OLLAMA_NO_CLOUD=1` in the launcher does not inspect
+    or change the environment of an Ollama daemon that is already running. To enforce it inside Ollama
+    itself, restart Ollama with
+    `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve` on macOS/Linux, or set both as system
+    environment variables and restart Ollama on Windows.
+  * *Observation boundary:* live test suites recorded 0 observed established non-loopback connections
+    across 7,486 continuous 1-second `lsof` process-socket polls and 0 external browser requests, but
+    1-second polling cannot prove the absence of a sub-second transient connection between samples.
 
 ---
 
@@ -235,4 +261,4 @@ Distributed under the MIT License. See [LICENSE](LICENSE).
 
 ## Questions or Help Adapting ATLAS
 
-If you have questions or need help using or adapting ATLAS (non-AI deterministic edition) for your project, contact **Victoria Cholette** on GitHub ([@dphdame](https://github.com/dphdame)) or by email at [hello@tooearlytosay.com](mailto:hello@tooearlytosay.com).
+If you have questions or need help using or adapting ATLAS (deterministic or Local-AI edition) for your project, contact **Victoria Cholette** on GitHub ([@dphdame](https://github.com/dphdame)) or by email at [hello@tooearlytosay.com](mailto:hello@tooearlytosay.com).
