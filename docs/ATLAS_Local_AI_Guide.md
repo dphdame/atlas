@@ -13,7 +13,7 @@ The core ATLAS workbench codes your files with word lists that you can read and 
 2. **Shared Views and Different Views**
    For each theme, see what most speakers agreed on and pull out minority or opposing viewpoints with exact quotes. When fewer than four distinct speakers or groups stated a position, ATLAS labels it a small set instead of claiming a "majority" or "consensus." For public comments, ATLAS can also count exact form-letter repeats once and report distinct vs. submitted totals.
 3. **How Often Each Theme Came Up, by Group or Time Period**
-   Compare theme coverage and sorting breakdowns across two or more groups (such as sites, roles, or regions) or time periods (such as baseline vs. follow-up) using spreadsheet columns or simple file labels. ATLAS calculates every count directly from your files, never asking the AI to do math.
+   Compare theme coverage and sorting breakdowns across two or more groups (such as sites, roles, or regions) or time periods (such as baseline vs. follow-up) using spreadsheet columns or simple file labels. ATLAS calculates every count directly from your files in Python rather than relying on the AI for arithmetic.
 4. **What People Said Led to What**
    Pull out cause-and-effect links that participants explicitly stated in their own words (using phrases like *"because"*, *"led to"*, *"prevented"*, or *"as a result"*). Every link is labeled **participant-reported**, not a proven cause.
 
