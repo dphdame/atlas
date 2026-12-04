@@ -7,12 +7,14 @@ ATLAS_Workbench.html (Zero-Install Browser Edition v1.2).
 from __future__ import annotations
 
 import csv
+import io
 import json
 import os
 import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 import docx
@@ -302,6 +304,119 @@ def run_parity_suite() -> None:
             assert wb_obj.sheetnames == ["Empirical Frequencies", "Coded Evidence", "Methodology & Audit"], wb_obj.sheetnames
             print("[ok] Browser-generated Excel workbook (.xlsx) opens cleanly in openpyxl with all 3 sheets")
 
+            # 1-click "Download All Results (.zip)" bundle: click the primary button, save the
+            # archive, and unpack it with Python's own zipfile so the container is verified by
+            # an independent reader rather than by the same JS writer that produced it.
+            with page.expect_download() as dl_zip:
+                page.locator("#btn-dl-zip").click()
+            assert dl_zip.value.suggested_filename == "atlas_results_bundle.zip", dl_zip.value.suggested_filename
+            zip_out = tmp / "atlas_results_bundle.zip"
+            dl_zip.value.save_as(str(zip_out))
+            zip_state = page.evaluate("""() => {
+                const res = window.__ATLAS_API__.state.results;
+                return {
+                    quotes: res.quotes.length,
+                    direct: res.quotes.filter(q => q.evidence_type === "notable_quote_verbatim").length,
+                };
+            }""")
+            with zipfile.ZipFile(zip_out) as zf:
+                names = set(zf.namelist())
+                required_members = {
+                    "atlas_summary_report.docx",
+                    "atlas_theme_frequencies.xlsx",
+                    "coded_evidence_inventory.csv",
+                    "atlas_theme_chart.svg",
+                    "provenance_manifest.json",
+                    "atlas_active_codebook.yaml",
+                    "atlas_spot_check_report.csv",
+                }
+                missing = required_members - names
+                assert not missing, f"Results bundle missing {sorted(missing)} (has {sorted(names)})"
+                assert "direct_quotes_inventory.csv" in names, (
+                    f"Bundle must carry the tab's own CSV spec filename, has {sorted(names)}"
+                )
+                assert zf.testzip() is None, "Results bundle failed its CRC check"
+                for member in ("atlas_summary_report.docx", "atlas_theme_frequencies.xlsx"):
+                    assert zipfile.is_zipfile(io.BytesIO(zf.read(member))), f"{member} is not a valid ZIP container"
+                docx.Document(io.BytesIO(zf.read("atlas_summary_report.docx")))
+                openpyxl.load_workbook(io.BytesIO(zf.read("atlas_theme_frequencies.xlsx")))
+                bundled_manifest = json.loads(zf.read("provenance_manifest.json").decode("utf-8"))
+                bundled_codebook = yaml.safe_load(zf.read("atlas_active_codebook.yaml").decode("utf-8"))
+                bundled_rows = list(csv.DictReader(io.StringIO(zf.read("coded_evidence_inventory.csv").decode("utf-8-sig"))))
+                direct_rows = list(csv.DictReader(io.StringIO(zf.read("direct_quotes_inventory.csv").decode("utf-8-sig"))))
+                bundled_svg = ET.fromstring(zf.read("atlas_theme_chart.svg").decode("utf-8"))
+                tab1_payloads = {name: zf.read(name) for name in
+                                 ("coded_evidence_inventory.csv", "atlas_spot_check_report.csv", "atlas_theme_chart.svg")}
+            assert bundled_svg.tag.endswith("svg"), bundled_svg.tag
+            assert any(el.tag.endswith("title") and (el.text or "").strip() for el in bundled_svg)
+            assert any(el.tag.endswith("desc") and (el.text or "").strip() for el in bundled_svg)
+            assert bundled_manifest["total_documents"] == 2 and bundled_manifest["file_hashes"], bundled_manifest
+            assert bundled_codebook["domains"], "Bundled active codebook exported no themes"
+            assert len(bundled_rows) == zip_state["quotes"], f"Bundled coded evidence has {len(bundled_rows)} rows, page has {zip_state['quotes']}"
+            assert len(direct_rows) == zip_state["direct"] == 6, direct_rows
+            print(f"[ok] 'Download All Results (.zip)' bundle verified by Python zipfile: {len(names)} members ({sorted(names)}), valid embedded .docx/.xlsx/svg, {len(bundled_rows)} coded rows, {len(direct_rows)} direct quotes, parseable manifest + codebook")
+
+            # The Exports tab has its own bundle button and must ship the SAME archive, chart
+            # included, even though that tab never renders the chart into the DOM.
+            page.locator('[data-tab="exports"]').click()
+            page.locator("#btn-dl-zip-2").wait_for(timeout=5000)
+            with page.expect_download() as dl_zip_2:
+                page.locator("#btn-dl-zip-2").click()
+            assert dl_zip_2.value.suggested_filename == "atlas_results_bundle.zip", dl_zip_2.value.suggested_filename
+            zip2_out = tmp / "atlas_results_bundle_exports.zip"
+            dl_zip_2.value.save_as(str(zip2_out))
+            with zipfile.ZipFile(zip2_out) as zf2:
+                names_tab2 = set(zf2.namelist())
+                assert zf2.testzip() is None, "Exports-tab bundle failed its CRC check"
+                assert "atlas_theme_chart.svg" in names_tab2, f"Exports-tab bundle omitted the chart: {sorted(names_tab2)}"
+                et2 = ET.fromstring(zf2.read("atlas_theme_chart.svg").decode("utf-8"))
+                assert et2.tag.endswith("svg") and et2.get("id") == "atlas-main-chart-svg", et2.tag
+                for member, payload in tab1_payloads.items():
+                    assert zf2.read(member) == payload, f"{member} differs between the Themes-tab and Exports-tab bundles"
+            assert names_tab2 == names, f"Tab 1 and Tab 2 bundles differ: {sorted(names_tab2 ^ names)}"
+            page.locator('[data-tab="themes"]').click()
+            page.locator("#btn-dl-zip").wait_for(timeout=5000)
+            print(f"[ok] Exports-tab 'Download All Results (.zip)' ships the identical {len(names_tab2)}-member archive, chart SVG included, with the Themes tab never rendered")
+
+            # Editing theme selection after a run marks the page dirty but keeps the cached
+            # results downloadable. The bundle's codebook must still describe the run it ships
+            # with, so it is built from the rules pinned at run time, not from live settings.
+            orig_selection = page.evaluate("""() => ({
+                core: [...window.__ATLAS_API__.state.selectedCore],
+                addon: [...window.__ATLAS_API__.state.selectedAddon],
+            })""")
+            page.evaluate("""() => {
+                const s = window.__ATLAS_API__.state;
+                s.selectedCore = new Set([...s.selectedCore].slice(0, 1));
+                s.selectedAddon = new Set();
+                window.__ATLAS_API__.renderAll();
+            }""")
+            with page.expect_download() as dl_zip_resel:
+                page.locator("#btn-dl-zip").click()
+            resel_out = tmp / "atlas_results_bundle_reselected.zip"
+            dl_zip_resel.value.save_as(str(resel_out))
+            with zipfile.ZipFile(resel_out) as zf_resel:
+                resel_manifest = json.loads(zf_resel.read("provenance_manifest.json").decode("utf-8"))
+                resel_codebook = yaml.safe_load(zf_resel.read("atlas_active_codebook.yaml").decode("utf-8"))
+            run_ids = {d["domain_id"] for d in resel_manifest["domains"]}
+            codebook_ids = {d["id"] for d in resel_codebook["domains"]}
+            assert codebook_ids == run_ids, (
+                f"Bundled codebook does not describe the bundled run: only-in-codebook={sorted(codebook_ids - run_ids)}, "
+                f"only-in-run={sorted(run_ids - codebook_ids)}"
+            )
+            assert {d["name"] for d in resel_codebook["domains"]} == {d["domain_name"] for d in resel_manifest["domains"]}
+            live_core = page.evaluate("() => [...window.__ATLAS_API__.state.selectedCore]")
+            assert len(live_core) == 1 and len(run_ids) > 1, (
+                f"Test did not actually diverge live settings ({len(live_core)} themes) from the run ({len(run_ids)} themes)"
+            )
+            page.evaluate("""(sel) => {
+                const s = window.__ATLAS_API__.state;
+                s.selectedCore = new Set(sel.core);
+                s.selectedAddon = new Set(sel.addon);
+                window.__ATLAS_API__.renderAll();
+            }""", orig_selection)
+            print(f"[ok] Theme selection narrowed to {len(live_core)} after the run, yet the bundled codebook still lists all {len(codebook_ids)} themes the bundled report and frequencies contain")
+
             # Changing an analysis setting after a download retires the previous export link,
             # so it can never save a report from the state the analyst already moved on from.
             page.locator("#chk-spelling").check()
@@ -524,9 +639,7 @@ def run_parity_suite() -> None:
             #         collision-free labels after normalization, chart >= 11pt)
             # -----------------------------------------------------------------
             # 6a. Verify embedded chart PNG in Word report is 1360px wide with un-squashed aspect ratio (32px = 11.01pt >= 10.5pt)
-            import io
             import re as _re
-            import zipfile
             from PIL import Image
             with zipfile.ZipFile(lg_docx) as zf:
                 chart_bytes = zf.read("word/media/chart1.png")
@@ -564,6 +677,36 @@ def run_parity_suite() -> None:
             page.locator("#btn-reset-edits").click()
             assert page.locator('[data-kpi="matches"]').inner_text().strip() == "220", "Reset did not restore base themes!"
             print("[ok] Ordinary Run Analysis preserves Spot-Check exclusions; Reset in-app edits restores cleanly")
+
+            # 6d. A run that is replaced while the archive is being built must never be saved
+            # half-stale: the bundle is withheld and the analyst is told to re-run. Simulated by
+            # clearing the active run from inside the first awaited builder.
+            page.locator('[data-subtab="summary"]').click()
+            page.locator("#btn-dl-zip").wait_for(timeout=5000)
+            assert page.evaluate("() => typeof window.buildSummaryReportDocx") == "function", (
+                "Cannot arm the mid-build consistency probe: report builder is not a global"
+            )
+            page.evaluate("""() => {
+                window.__origDocx = window.buildSummaryReportDocx;
+                window.buildSummaryReportDocx = async (...args) => {
+                    const blob = await window.__origDocx(...args);
+                    window.__ATLAS_API__.state.results = null;  // a new run/clear lands mid-build
+                    return blob;
+                };
+            }""")
+            page.locator("#btn-dl-zip").click()
+            page.wait_for_function(
+                "() => /Analysis changed while the results bundle/.test(document.body.innerText)",
+                timeout=30000,
+            )
+            last_dl = page.evaluate("() => window.__ATLAS_API__.state.lastDownload")
+            assert not (last_dl and last_dl.get("filename") == "atlas_results_bundle.zip"), (
+                "Stale bundle was saved despite the run changing mid-build"
+            )
+            assert page.locator("#btn-dl-zip").count() == 0, (
+                "Download bar still offers the bundle after the active run was cleared"
+            )
+            print("[ok] A run replaced mid-build withholds the results bundle and surfaces 'Analysis changed while the results bundle was being generated.'")
 
             browser.close()
 
