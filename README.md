@@ -76,7 +76,9 @@ The table below is engine output for `data/samples/software_test_survey.csv` rea
 
 The binomial standard error is √(p(1 − p)/N) with a normal-approximation 95% confidence interval. Group Mode hides the interval behind a statistical guardrail, because a handful of focus groups carries too little information for that interval to mean much.
 
-## Privacy
+## Privacy and Network Behavior
+
+Analysis runs with no network request. The browser edition and the desktop app differ in where the files and the results live.
 
 * **Browser edition.** The ATLAS page is a static file with no server component that receives the uploaded files, and it holds the files and the analysis in browser memory. Retention inside the browser follows the browser's own settings and its extensions, which sit outside ATLAS.
 * **Desktop app.** The launcher starts a local Streamlit server bound to `localhost`, which answers on the loopback interface of that machine and stays unreachable from other devices on a shared network. Usage statistics are switched off at launch. The app reads the selected files plus `config/`, `data/samples/`, and `docs/` inside the ATLAS folder, and renders no remote images, fonts, or scripts.
