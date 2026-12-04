@@ -15,10 +15,10 @@
 
 1. Under **Input Files**, click **Choose files** (or drag files into the box). You can add Word (`.docx`) notes or Excel and Comma-Separated Values (`.xlsx` / `.csv`) survey files.
 2. **Automatic Group Mode:** ATLAS spots 3-column Word notes (`Key Points`, `Notable Quotes`, `Observations`). It picks **Group / summarized notes (1 file = 1 group)** on its own. Leave **Include Note-Taker Observations** off unless you want note-taker notes coded alongside participant speech.
-3. **Excel surveys:** Pick one Excel tab and one text column at a time. ATLAS skips empty answers. It counts blank boxes separately and never calls them a study participation rate.
+3. **Excel surveys:** Pick one Excel tab and one text column at a time. ATLAS skips empty answers. It keeps blank boxes in their own total and does not call them a study participation rate.
 4. Click **Run Analysis** to code your files. Click it again after any later change. In the Python app, click **Save active themes (.yaml)** before switching files, because clicking **Run Analysis** there reloads the sidebar theme boxes.
 
-ATLAS strips prompts (`Question 1:`, `Q1:`, `Facilitator:`), room headers, and consent boxes before coding. Prompt words never inflate your counts. You can check every skipped line in **Excluded Questions & Session Headers** at the bottom of **Theme Summary**.
+ATLAS strips prompts (`Question 1:`, `Q1:`, `Facilitator:`), room headers, and consent boxes before coding. Prompt words do not inflate your counts. You can check every skipped line in **Excluded Questions & Session Headers** at the bottom of **Theme Summary**.
 
 ---
 
@@ -35,7 +35,7 @@ ATLAS counts plain word rules, not topics invented by artificial intelligence (A
 ## 4. Check Quotes Safely and Run the 5-Minute Spot-Check
 
 - **Read group counts honestly:** Lead with the **Group × Theme Grid (`✓` / `—`)**. Report the count of focus groups that raised each theme. Click any `✓` cell to jump straight to its quotes. Treat bar counts as note volume, not a headcount of people who agreed.
-- **Never quote a paraphrase by mistake:** On **Coded Evidence**, check **Verbatim Quotes Only** (labeled **Quotable Verbatim Only** in the Python app). Do this before pasting quotes into slides or memos.
+- **Do not quote a paraphrase by mistake:** On **Coded Evidence**, check **Verbatim Quotes Only** (labeled **Quotable Verbatim Only** in the Python app). Do this before pasting quotes into slides or memos.
 - **Spot-check flagged matches:** Open **Spot-Check Matches** before sharing counts. Flagged words stay in your tables until you exclude them. Review **Check First** (partial words and typos) and **Check in Context** (nearby "not" or "no"). Check any false hit, then click **Exclude Selected Words & Re-Run**.
 
 ---
