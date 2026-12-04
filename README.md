@@ -1,93 +1,70 @@
 # ATLAS
-### Automated Text-to-Ledger Actuarial Synthesis — local qualitative coding, topic discovery, and auditable frequency exports for transcripts and survey tables.
 
-**Python 3.10+ · MIT License · local processing · SHA-256 source provenance**
+**Turn interviews, focus groups, and open-ended survey answers into counts that point back to the words behind them.**
+
+ATLAS reads transcripts and response tables, groups the text by theme, and reports how many people or focus groups mentioned each theme, with the matching quote attached to every count. Analysis runs on the local machine.
+
+The companion article walks through the reasoning behind the tool: [From Spoken Words to Countable Data: Meet ATLAS](https://tooearlytosay.com/research/methodology/from-spoken-words-to-countable-data-meet-atlas/) on [Too Early To Say](https://tooearlytosay.com).
 
 ---
 
-## Overview
+## Two Editions
 
-ATLAS (Automated Text-to-Ledger Actuarial Synthesis) turns interview transcripts, focus-group
-recordings exported as text, and open-ended survey tables into counts that can be checked line by line:
+This branch, `non_ai`, is the rule-based edition. Theme matching follows the words defined in a codebook, with no AI model, no accounts, and no API keys. Each match points to the exact quote that produced it.
 
-* **Parse** `.docx` (including 3-column focus-group notes tables), `.vtt`, `.srt`, `.txt`, `.md`
-  transcripts and `.csv` / `.xlsx` response tables into speaker-attributed turns (`universal_transcript_parser.py`).
-* **Discover** emergent topics with TF-IDF + NMF (default) or LDA and show each topic's TF-IDF medoid, a real
-  participant turn or coded notes entry (`atlas_discover.py`).
-* **Code** every participant turn against a YAML codebook with root terms (prefix or exact-word `match_mode`),
-  context fences and exclusion fences, and report prevalence over individual units or focus groups (`atlas_engine.py`).
-* **Export** an `.xlsx` parameter matrix whose prevalence cells carry an `ATLAS VERIFICATION AUDIT STAMP`
-  comment, a `provenance_manifest.json`, and a verbatim quote inventory, then re-verify the workbook
-  against the manifest (`AtlasEngine.verify_workbook_integrity`).
+A separate [`local_ai` branch](https://github.com/dphdame/atlas/tree/local_ai) adds optional routing to a local model. That branch covers its routing rules and evaluation limits in the [ATLAS Local AI Guide](https://github.com/dphdame/atlas/blob/local_ai/docs/ATLAS_Local_AI_Guide.md).
 
-Parsing, coding, discovery and export all run on the local machine, and ATLAS code makes no network
-requests; see [Privacy and network use](#privacy-and-network-use) for what that does and does not cover.
+> **SOFTWARE_TEST notice.** Every count, quote, and chart in this README and in `docs/` comes from the fixtures in `data/samples/`. The examples demonstrate software mechanics and are not research findings.
 
-> **About the numbers in this repository.** Every count, quote and figure in this README and in `docs/`
-> comes from the built-in `SOFTWARE_TEST` fixtures in `data/samples/`. They demonstrate software
-> mechanics only and are not empirical research findings.
+## What ATLAS Does
+
+A study produces text: a recorded interview typed into a transcript, a focus group's notes saved as a Word table, or a spreadsheet of written survey answers. ATLAS reads those files into speaker-attributed turns, so each block of text keeps its speaker, its source file, and its line number. It then applies a codebook, which is a list of themes and the words that signal each one. A theme's count is the number of analytical units that mentioned the theme at least once. The unit follows the data layout: one transcript counts once, Group Mode counts one unit per focus group, and a survey counts the unit chosen in the sidebar, which is each answer row or each respondent ID when repeated IDs combine under one respondent. Because every match keeps its quote and its location, any count in the export can be opened and read against the source.
 
 ![Flow diagram of the ATLAS pipeline from transcript and table inputs through UniversalTranscriptParser, then atlas_discover topic discovery alongside AtlasEngine codebook matching, to exports checked by verify_workbook_integrity](docs/figures/atlas_pipeline_architecture.png)
 
----
+## Ways to Run ATLAS
 
-## Quickstart
+### In Your Web Browser (no installation)
 
-### Zero-Install Browser Edition (recommended for non-technical users)
-Launch the live workbench at **[https://dphdame.github.io/atlas/](https://dphdame.github.io/atlas/)** (or open `standalone/ATLAS_Workbench.html` / `standalone/ATLAS_Workbench.aspx` offline in Microsoft Edge or Google Chrome). Everything runs 100% locally in browser memory, so uploaded files stay on your machine, with zero Python install and zero external network calls, matching the Python engine's rules, merged-cell guards, spelling check, and SHA-256 provenance digests.
+Open the live workbench at [https://dphdame.github.io/atlas/](https://dphdame.github.io/atlas/), or download `standalone/ATLAS_Workbench.html` from SharePoint or the local repository and open it in Chrome or Edge. The workbench starts with an empty file list and holds the uploaded files and the analysis in browser memory. The ATLAS page makes no network requests during a run. The hosting site that delivers the page, and any browser extensions, sit outside the tool's control.
 
-### Option A: desktop launcher
-1. **macOS / Linux:** double-click `run.command` (or run `./run.command`).
-2. **Windows:** double-click `run.bat`.
+### As a Desktop App (Windows or Mac)
 
-The launcher finds Python 3.10+, creates `.venv`, installs `requirements.txt` when the environment is
-missing or the requirements changed (tracked by `.venv/.atlas_deps.sha256`), checks the core imports and
-opens the workbench at `http://localhost:8501`.
+* **macOS:** double-click `run.command`.
+* **Windows:** double-click `run.bat`.
 
-`./run.command --check-only` (or `run.bat --check-only`, or `ATLAS_NO_LAUNCH=1`) provisions and verifies
-the environment, then exits 0 without launching the app.
+The launcher checks for Python 3.10 or newer, creates a `.venv` folder, installs `requirements.txt` when the environment is missing or the requirements changed, then opens the workbench at `http://localhost:8501`.
 
-### Option B: command line
-```bash
-git clone https://github.com/dphdame/atlas.git
-cd atlas
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/streamlit run app.py --server.address=localhost --browser.gatherUsageStats=false
-```
-
-Installing dependencies needs a network connection; analysis does not.
-
----
-
-## The workbench (`app.py`)
+## How Analysis Works
 
 ![SOFTWARE_TEST walkthrough of the ATLAS workbench showing the sidebar corpus and codebook selectors, four Tab 1 KPI cards for the survey sample, the prevalence, quote and topic panels, and the Tab 2 export files](docs/figures/atlas_dashboard_ui_walkthrough.png)
 
-**Sidebar**
-* **1. Input Data:** **Upload Custom Files** (default) or the built-in multi-group focus-group notes sample (`.docx`). For uploaded `.csv` / `.xlsx` tables, ATLAS exposes a **Choose Excel tab** selector for multi-sheet workbooks, auto-detects **Open-ended question column to code** (skipping `id` and `*_id` columns), reports exact **`X written answers scanned (Y rows left this question blank)`**, and offers a choice for repeated Respondent IDs (`per_row` preserving `respondent_id` vs. `combine`). Optional facilitator names and prompt regexes sit inside a collapsed **Advanced transcript filters (optional)** expander and stay hidden when every uploaded file is a 3-column focus-group notes `.docx` in Group Mode.
-* **Data Type & Spelling Tolerance:** **Individual transcripts / survey responses** or **Group / summarized notes** (`1 file = 1 group`, auto-selected for 3-column focus-group notes, with optional **Include Note-Taker Observations** unchecked by default), plus opt-in **Allow minor spelling typos (useful for open-ended surveys)** (bounded Damerau-Levenshtein distance 1 on 5+ character single-word roots, off by default).
-* **2. Themes to Code:** Three collapsible drawers—**Core Evaluation Themes** (10 pre-checked GBI/social-policy outcome themes from `config/gbi_focus_group_starter.yaml`), **Optional Add-On Themes** (5 non-overlapping program delivery & policy friction themes from `config/optional_delivery_addons.yaml`), and **Upload Custom Themes (.yaml)** (Replace or Combine)—plus **Save active themes (.yaml)** whenever customized.
-* **Run Analysis:** click once after selecting files and themes to run coding, discovery, report generation, and export checks (sidebar edits are held until you click **Run Analysis**).
-* **Reference Guides:** formatted Word (`.docx`) downloads in the sidebar plus an in-app formatted reader in the **Reference Guides** tab.
+1. **Add the files.** Drop in a standard `.docx`, `.vtt`, `.srt`, `.txt`, `.md`, `.csv`, or `.xlsx` file. Three-column focus-group notes switch on **Group Mode**, which treats `1 file = 1 group` and counts **Focus Groups**. For a spreadsheet, the sidebar asks which Excel tab to read and which open-ended answer column to code, and it reports how many written answers it scanned and how many rows left the question blank.
+2. **Choose the themes.** **Core Evaluation Themes** arrive pre-checked and cover social policy outcomes such as housing, food, employment, and health care. **Optional Add-On Themes** cover program delivery and policy friction. A custom `.yaml` codebook can replace the set or join it, and the active set saves as a `.yaml` file for the next run.
+3. **Click Run Analysis.** The analysis follows the inputs committed at the click, so the report matches the file list and theme set shown on screen. A run produces counts per analytical unit, the matching quotes, and the audit files that record them.
+4. **Review the results and download them.** Four tools sit beside the counts:
+   * **Quotable Verbatim Only** filters the quote panel to verbatim speech, keeping paraphrased notes out of the quotable set.
+   * **Spot-Check Matches** lists matches that need a second look, such as partial words, nearby negations, and short roots, and offers to exclude a word from a theme or switch that theme to exact whole-word matching.
+   * **Discover Unlisted Themes** uses **TF-IDF + NMF** to surface topics the active themes missed, with an LDA option in the method settings, and adds a topic to the active themes in one click.
+   * **Download All Results (.zip)** bundles the run: `atlas_summary_report.docx`, an Excel workbook of theme frequencies, `coded_evidence_inventory.csv`, the theme chart as an SVG, the spot-check CSV, the active codebook as YAML, and a provenance manifest. The desktop app offers the report, workbook, and quote files as separate download buttons.
 
-**Themes & Quotes**
-* **Reconciled KPI cards** adapt to **Data Type**: in **Group Mode**, **Focus Groups**, **Themes Found**, **Notes Entries Scanned** (or **Entries Scanned** with `M matched · U none`), and **Theme Matches**; in **Individual Mode**, **Analytical Units**, **Themes Found**, **Written Answers Scanned** / **Turns Scanned**, and **Theme Matches**.
-* **Theme Summary:** in Group Mode, leads with a uniform **Group × Theme Grid** (`✓` / `—`, rightmost `Groups` column `g/G`, toggle for `Notes entries per group`, optional `Hide 0-match themes`), followed by a labeled **Notes Volume** horizontal bar chart, a reconciled **Theme Summary Table** (`Verbatim Quotes + Paraphrased Key Points (+ Observations) = Theme Matches`), a direct 3-button **Download Results** bar (**Download Full Report (.docx)**, **Download Theme Frequencies (.xlsx)**, **Download Direct Quotes (.csv)**), and collapsed **Excluded Questions & Session Headers** and **Note-Taker Themes Summary** drawers.
-* **Coded Evidence:** search and filter matches by theme, speaker, group, or question with highlighted spans, source provenance, evidence-type badges, and a **Quotable Verbatim Only** checkbox that keeps paraphrases out of your quotes.
-* **Discover Unlisted Themes:** offline **TF-IDF + NMF** (default) or **LDA** (inside collapsed **Method settings**), index-safe coverage badges (`Mostly Uncoded by Active Themes`, `Partially Uncoded`, `Mostly Covered by Active Themes`), **Most representative example**, collapsed per-cluster entry tables, and one-click **Add Theme to Active Themes** (exact whole-word matching by default).
-* **Spot-Check Matches:** flags partial-word matches, spelling-tolerance rescues, nearby negations, and short unfenced stems (with a note that flagged matches remain counted until excluded), exports `atlas_spot_check_report.csv`, and offers one-click **Exclude Selected Words from Theme** or **Switch Theme to Exact Whole-Word Matching**.
+## How a Match Becomes a Count
 
-**Exports & Audit Files**
-* Organized into **Analyst Downloads** (`atlas_summary_report.docx`, `actuarial_parameter_matrix.xlsx`, `verbatim_quotes_inventory.csv`, and `coded_evidence_inventory.csv` for structured notes) and **Audit & Reproducibility Files** (live workbook integrity check, `provenance_manifest.json`, `atlas_active_codebook.yaml`, optional `atlas_typo_matches_inventory.csv`, and SHA-256 digests).
-* In **Individual Mode** (ordinary transcripts and surveys), reports per-theme units reporting, N, prevalence, `p`, Binomial SE = √(p(1 − p)/N), and a normal-approximation 95% confidence interval chart; in **Group Mode** (and structured focus-group notes), hides Binomial intervals behind an explicit statistical guardrail.
+A codebook entry can carry a root word, a context fence, and an exclusion fence. The root is what ATLAS looks for, such as `childcare`. The context fence is a related word that has to appear in the same answer for the root to count, which keeps a passing mention from inflating a theme. The exclusion fence names a disqualifying word. With the default setting, one exclusion term anywhere in the answer removes the theme from that answer. Adding an optional `exclude_window` narrows the veto to matches within a set number of words of the exclusion term. Roots match case-insensitively at the start of a word, and accented and unaccented spellings count as the same word. Each match records its start and end position in the original text, so the highlighted span in the quote panel is the span the count used.
 
-### SOFTWARE_TEST walkthrough: survey sample × `pfl_case_study_codebook.yaml`
+![SOFTWARE_TEST context-fence diagram listing PFL_GAP roots and fence words, then two survey rows where a matched root counts only when a fence word appears in the same turn](docs/figures/atlas_codebook_context_fence.png)
 
-Output of `AtlasEngine` on `data/samples/software_test_survey.csv` (`text_col="response"`,
-`id_col="respondent_id"`, `speaker_col="role"`). The file has 7 data rows; the blank R004 response is
-skipped, so N = 6 analytical units and 6 participant turns.
+## Checking a Count
 
-| Domain ID | Domain | Units reporting | N | Prevalence (%) | Binomial SE | Matching turns |
+Every quote row carries its source file, line number, speaker, verbatim text, match position, and the file's SHA-256 fingerprint. Each prevalence cell in the exported workbook carries an audit stamp comment computed from the theme's counts and the source fingerprints. A verification pass recomputes prevalence from the manifest and compares every cell of the frequency sheet, so an edited count or comment shows up as a mismatch. That check covers the frequency sheet and the manifest. Quote rows and source file hashes sit outside it, and the recorded hash identifies the source file for a manual quote check against the file on disk.
+
+![Four-step SOFTWARE_TEST audit bridge diagram tracing a highlighted verbatim survey quote with file SHA-256 to its coded frequency row, Excel cell audit-stamp comment, and verify_workbook_integrity PASS check](docs/figures/atlas_audit_bridge.png)
+
+## SOFTWARE_TEST Walkthrough: Survey Sample
+
+The table below is engine output for `data/samples/software_test_survey.csv` read with `pfl_case_study_codebook.yaml`. The file holds 7 data rows. The blank R004 answer is skipped, which leaves N = 6 analytical units and 6 participant turns.
+
+| Theme ID | Theme | Units reporting | N | Prevalence (%) | Binomial SE | Matching turns |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
 | `PFL_GAP` | Job Protection & Leave Duration Gap | 1 | 6 | 16.7 | 0.152 | 1 |
 | `PFL_REPLACE` | Replacement Worker & Cross-Training Overhead | 0 | 6 | 0.0 | 0.000 | 0 |
@@ -97,69 +74,36 @@ skipped, so N = 6 analytical units and 6 participant turns.
 
 ![SOFTWARE_TEST horizontal bar chart of domain prevalence for each pfl_case_study_codebook.yaml domain on the survey sample, with each bar labeled by units reporting, percent and binomial standard error](docs/figures/atlas_labor_market_distribution.png)
 
----
+The binomial standard error is √(p(1 − p)/N) with a normal-approximation 95% confidence interval. Group Mode hides the interval behind a statistical guardrail, because a handful of focus groups carries too little information for that interval to mean much.
 
-## How coding works
+## Privacy
 
-* **Roots.** Each domain lists root terms (`roots_en`, `roots_es`, or `keywords`). A root matches
-  case-insensitively at the start of a word, so `childcare` also matches `childcares`.
-* **Accent-insensitive matching with exact spans.** Text and terms are folded by removing Unicode
-  combining marks after per-character NFD decomposition, so NFC `é` and NFD `e` + U+0301 both match `e`.
-  Characters without a canonical decomposition (`ﬁ`, `ß`) are kept as they are. Each match is mapped back
-  to `match_char_start` / `match_char_end` in the original, unmodified turn text.
-* **Context fences.** With `context_fences` set, a root counts only if a fence term occurs in the same
-  turn; with `context_window: N` as well, the fence must be within N tokens of the root. A
-  `context_window` without fences has no effect.
-* **Exclusion fences.** With `exclude_fences` and no `exclude_window`, any exclusion term in a turn
-  vetoes the domain for that turn; with `exclude_window: N`, only roots within N tokens of an exclusion
-  term are vetoed.
-* **Facilitators.** Facilitator turns are excluded from coding. They are named speakers given in
-  `facilitator_names`, or, when none are given, a named speaker who asked more than half of at least
-  three questions in a transcript. Speakerless lines matching an `interviewer_prompt_patterns` regex are
-  also excluded.
+* **Browser edition.** The ATLAS page is a static file with no server component that receives the uploaded files, and it holds the files and the analysis in browser memory. Retention inside the browser follows the browser's own settings and its extensions, which sit outside ATLAS.
+* **Desktop app.** The launcher starts a local Streamlit server bound to `localhost`, which answers on the loopback interface of that machine and stays unreachable from other devices on a shared network. Usage statistics are switched off at launch. The app reads the selected files plus `config/`, `data/samples/`, and `docs/` inside the ATLAS folder, and renders no remote images, fonts, or scripts.
+* **Outside ATLAS.** Cloud sync folders, backup software, and browser extensions sit outside the tool's control, so sensitive transcripts belong in a folder that stays off cloud storage.
 
-![SOFTWARE_TEST context-fence diagram listing PFL_GAP roots and fence words, then two survey rows where a matched root counts only when a fence word appears in the same turn](docs/figures/atlas_codebook_context_fence.png)
+## Guides
 
-### `source_id` and `unit_id`
-* `source_id` identifies a file: its POSIX path relative to `root_dir` (for example
-  `data/samples/software_test_survey.csv`), or its absolute path when no root is given.
-* `unit_id` identifies an analytical unit: the `source_id` for a transcript, and
-  `<source_id>::<id>` for a table row with an id column (`<source_id>#row_<line>` when that id cell is
-  blank, `<source_id>::row_<line>` when no id column is set).
-* Prevalence = distinct `unit_id`s with at least one matching participant turn ÷ all analytical units.
+* [GBI Analyst Quick-Start Guide](docs/ATLAS_GBI_Analyst_Quick_Start.md): a one-page workflow for coding multi-group focus-group `.docx` notes in Group Mode.
+* [User Guide](docs/ATLAS_User_Guide.md): installing, loading data, every screen, and every export.
+* [Methodology & Reference Manual](docs/ATLAS_Methodology_and_Reference_Manual.md): matching rules, analytical units, discovery, provenance, and the full walkthrough.
+* [Practitioner Field Guide](docs/ATLAS_Practitioner_Field_Guide_Program_Evaluation.md): writing evaluation findings and building codebooks.
 
-### Provenance and verification
-Each quote row carries `source_id`, `unit_id`, `line_number`, `speaker`, `timestamp`, the verbatim
-`text`, `match_char_start`, `match_char_end`, `match_text` and the source file's `source_sha256`. Each
-prevalence cell in the exported workbook carries an audit-stamp comment with a digest computed from the
-domain's counts and every source file's SHA-256. `verify_workbook_integrity` recomputes prevalence,
-digests and statements from the manifest and checks every cell of the frequency sheet against them, so
-an edited count, comment or statement is reported. It does not re-verify the quote sheet or re-hash the
-source files; compare `source_sha256` with the files on disk for that.
+<details>
+<summary>For Developers & Technical Reviewers (Command Line, Python API, & Test Suite)</summary>
 
-![Four-step SOFTWARE_TEST audit bridge diagram tracing a highlighted verbatim survey quote with file SHA-256 to its coded frequency row, Excel cell audit-stamp comment, and verify_workbook_integrity PASS check](docs/figures/atlas_audit_bridge.png)
+### Command line
 
----
+```bash
+git clone -b non_ai https://github.com/dphdame/atlas.git
+cd atlas
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/streamlit run app.py --server.address=localhost --browser.gatherUsageStats=false
+```
 
-## Privacy and network use
+Installing dependencies needs a network connection. Analysis runs offline.
 
-* **What ATLAS controls.** `app.py`, `atlas_engine.py`, `atlas_discover.py` and
-  `universal_transcript_parser.py` import none of `subprocess`, `urllib`, `requests`, `httpx` or
-  `aiohttp` (enforced by `scripts/anti_shortcut_gate.py`). The app reads only the selected or uploaded
-  files plus `config/`, `data/samples/` and `docs/` inside the ATLAS folder, and renders no remote images,
-  fonts or scripts. `scripts/smoke_test.py` runs the unit tests, pipeline and app checks under an offline
-  guard that blocks and logs any socket use; a logged call fails the run.
-* **What Streamlit does.** The workbench is a local Streamlit web server. Both desktop launchers
-  (`run.command` and `run.bat`) start it with `--server.address=localhost` and
-  `--browser.gatherUsageStats=false`, so Streamlit binds to your machine's loopback interface
-  (unreachable from other devices on a shared Wi-Fi or office network) and keeps usage statistics off.
-  The offline guard is a test harness and is not active during a normal launch.
-* **What ATLAS cannot control.** Operating-system services, backup or sync software, and the browser
-  itself are outside ATLAS; keep sensitive transcripts in folders that are not synced to cloud storage.
-
----
-
-## Python API
+### Python API
 
 ```python
 from atlas_engine import AtlasEngine
@@ -171,33 +115,18 @@ results = engine.process_corpus(
     root_dir=".",
     tabular_options={"text_col": "response", "id_col": "respondent_id", "speaker_col": "role"},
 )
-results["frequencies_df"]          # one row per domain
-results["quotes_df"]               # one row per matched participant turn and domain
-topics = discover_topics(results["tagged_turns_df"].to_dict("records"), n_topics=3)["topics"]
-engine.export_results(results, "outputs/")   # CSV, Parquet, .xlsx and provenance_manifest.json
+results["frequencies_df"]          # one row per theme
+results["quotes_df"]               # one row per matched participant turn and theme
+topics = discover_topics(results["tagged_turns_df"].to_dict("records"), n_topics=3, method="nmf")
+engine.export_results(results, "outputs/")
+
 ok, problems = AtlasEngine.verify_workbook_integrity(
     "outputs/actuarial_parameter_matrix.xlsx", "outputs/provenance_manifest.json")
 ```
 
----
+`discover_topics` accepts `method="nmf"` for TF-IDF + NMF or `method="lda"` for LDA.
 
-## Documentation
-
-* [GBI Analyst Quick-Start Guide](docs/ATLAS_GBI_Analyst_Quick_Start.md): 1-page offline workflow
-  for coding multi-group focus-group `.docx` notes in Group Mode.
-* [User Guide](docs/ATLAS_User_Guide.md): installing, loading data, reading every screen, exports.
-* [Methodology & Reference Manual](docs/ATLAS_Methodology_and_Reference_Manual.md): matching rules,
-  units, discovery, provenance and a full `SOFTWARE_TEST` walkthrough.
-* [Practitioner Field Guide](docs/ATLAS_Practitioner_Field_Guide_Program_Evaluation.md): writing
-  evaluation findings and building codebooks.
-
-Figures in `docs/figures/` are regenerated from live engine output with
-`.venv/bin/python scripts/generate_docs_figures.py`; `--tables` prints the walkthrough tables used in
-these documents.
-
----
-
-## Testing
+### Test suite
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
@@ -205,9 +134,9 @@ these documents.
 .venv/bin/python scripts/smoke_test.py --max-stage 5
 ```
 
-The smoke test copies the repository to a temporary folder and runs each stage there with the offline
-guard (`scripts/offline_guard/sitecustomize.py`, `ATLAS_OFFLINE_GUARD=1`), which blocks and logs any
-network call; a logged call fails the run.
+The smoke test copies the repository to a temporary folder and runs each stage under an offline guard that blocks any socket call and logs the attempt, which fails the run.
+
+</details>
 
 ---
 
@@ -228,4 +157,4 @@ Distributed under the MIT License. See [LICENSE](LICENSE).
 
 ## Questions or Help Adapting ATLAS
 
-If you have questions or need help using or adapting ATLAS (non-AI deterministic edition) for your project, contact **Victoria Cholette** on GitHub ([@dphdame](https://github.com/dphdame)) or by email at [hello@tooearlytosay.com](mailto:hello@tooearlytosay.com).
+Contact Victoria Cholette on GitHub ([@dphdame](https://github.com/dphdame)) or by email at [hello@tooearlytosay.com](mailto:hello@tooearlytosay.com).
