@@ -12,6 +12,11 @@ function escHtml(s) {
     .replace(/'/g, "&#39;");
 }
 
+// A blob URL must stay alive long enough for slow browsers (Safari, Edge) to finish
+// writing the saved file. 15s is deliberately generous; the visible fallback link
+// below the download bar points at the same URL for the same window.
+const DOWNLOAD_URL_TTL_MS = 15000;
+
 function triggerDownload(blobOrText, filename, mimeType) {
   const blob = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText], { type: mimeType || "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -20,11 +25,71 @@ function triggerDownload(blobOrText, filename, mimeType) {
   a.download = filename;
   document.body.appendChild(a);
   a.click();
-  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+  // Keep the URL alive for the fallback link, then release it.
+  setTimeout(() => {
+    if (a.parentNode) a.parentNode.removeChild(a);
+    URL.revokeObjectURL(url);
+    // Once the URL is gone the "Save" link would fail, so retire it in the same tick
+    // instead of leaving a dead "Download ready" link on screen.
+    if (APP_STATE.lastDownload && APP_STATE.lastDownload.url === url) {
+      APP_STATE.lastDownload = null;
+      refreshDownloadFallback();
+    }
+  }, DOWNLOAD_URL_TTL_MS);
+  // Record the last download so slow/blocked browsers still get a one-tap link.
+  // Any superseded URL is released by the 15s timer it was created with.
+  APP_STATE.lastDownload = { url, filename };
+  refreshDownloadFallback();
+}
+
+// Visible "Save <file>" link rendered under the download bar(s). Safari and Edge can
+// refuse an anchor click fired after an await inside an async handler, so the analyst
+// can always click this direct link instead. The anchor is built through the DOM so no
+// literal href ever sits in the shipped HTML.
+function downloadFallbackHtml() {
+  // Always rendered as an empty slot (hidden until used) so a download can fill it in
+  // place, without a full re-render that would drop focus from the clicked button.
+  return `<div class="ed-dl-fallback" role="status" style="margin-top:8px;font-size:13.5px;line-height:1.5;display:none;"></div>`;
+}
+
+function fillDownloadFallback(el) {
+  const dl = APP_STATE.lastDownload;
+  el.textContent = "";
+  if (!dl) { el.style.display = "none"; return; }
+  const link = document.createElement("a");
+  link.href = dl.url;
+  link.setAttribute("download", dl.filename);
+  link.style.fontWeight = "600";
+  link.textContent = `Save ${dl.filename}`;
+  const hint = document.createElement("span");
+  hint.className = "ed-hint";
+  hint.style.margin = "0";
+  hint.textContent = " (click if your browser did not save automatically)";
+  el.append("Download ready: ", link, hint);
+  el.style.display = "block";
+}
+
+function refreshDownloadFallback() {
+  document.querySelectorAll(".ed-dl-fallback").forEach(fillDownloadFallback);
+}
+
+// Reset Page releases the retained blob URL immediately instead of waiting 15s.
+// URL.revokeObjectURL is a no-op for an already-released or unknown URL.
+function clearDownloadFallback() {
+  const dl = APP_STATE.lastDownload;
+  if (dl && dl.url) URL.revokeObjectURL(dl.url);
+  APP_STATE.lastDownload = null;
+}
+
+// Files or settings changed since the last run, so any export offered by that run is
+// stale: retire its fallback link rather than let it save outdated results.
+function retireStaleDownload() {
+  if (APP_STATE.dirty) clearDownloadFallback();
 }
 
 const APP_STATE = {
   files: [], // [{ name, sourceId, bytes: Uint8Array, ext, isStructuredNotes, xlsxInfo?, csvInfo? }]
+  lastDownload: null, // { url, filename } — shown as a clickable fallback link under the download bar
   isFixture: false,
   groupMode: true,
   includeObservations: false,
@@ -50,6 +115,9 @@ const APP_STATE = {
   runError: null,
   results: null,
   runMeta: null,
+  // The theme rules that produced `results`. Settings can change afterwards (the page
+  // only goes dirty), so exports must read the rules from the run, never from live state.
+  runRules: null,
   groupMatrix: null,
   excludedRows: [],
   noteTakerThemes: [],
@@ -82,6 +150,68 @@ const APP_STATE = {
   addTopicName: "",
   addTopicExact: true,
 };
+
+// Bumped by Reset Page so a file or theme read that is still in flight cannot
+// repopulate state that Reset just cleared.
+let loadGeneration = 0;
+
+// Reset the whole workbench back to a first-load state (inputs, theme picks, results, view).
+function resetApp() {
+  loadGeneration += 1;
+  clearDownloadFallback();
+  APP_STATE.files = [];
+  APP_STATE.isFixture = false;
+  APP_STATE.groupMode = true;
+  APP_STATE.includeObservations = false;
+  APP_STATE.spellingTolerance = false;
+  APP_STATE.sheetName = "";
+  APP_STATE.textCol = "";
+  APP_STATE.idCol = "";
+  APP_STATE.speakerCol = "";
+  APP_STATE.duplicateIdPolicy = "per_row";
+  APP_STATE.tabularHasDupIds = false;
+  APP_STATE.tabularError = null;
+  APP_STATE.selectedCore = new Set(ATLAS_CORE_THEMES.map(r => r.id));
+  APP_STATE.selectedAddon = new Set();
+  APP_STATE.uploadedYamlName = "";
+  APP_STATE.uploadedYamlRules = null;
+  APP_STATE.uploadMode = "replace";
+  APP_STATE.sessionRulesOverride = null;
+  APP_STATE.sessionOverrideLabel = "";
+  APP_STATE.dirty = false;
+  APP_STATE.runError = null;
+  APP_STATE.results = null;
+  APP_STATE.runMeta = null;
+  APP_STATE.runRules = null;
+  APP_STATE.groupMatrix = null;
+  APP_STATE.excludedRows = [];
+  APP_STATE.noteTakerThemes = [];
+  APP_STATE.discovery = null;
+  APP_STATE.discoveryOverlap = null;
+  APP_STATE.discoveryK = 4;
+  APP_STATE.activeTab = "themes";
+  APP_STATE.activeSubtab = "summary";
+  APP_STATE.gridShowEntries = false;
+  APP_STATE.hideZeroThemes = false;
+  APP_STATE.evFilterTheme = "__all__";
+  APP_STATE.evFilterFile = "__all__";
+  APP_STATE.evFilterSpeaker = "__all__";
+  APP_STATE.evFilterQuestion = "__all__";
+  APP_STATE.evVerbatimOnly = false;
+  APP_STATE.evSearch = "";
+  APP_STATE.evPage = 1;
+  APP_STATE.evShowAll = false;
+  APP_STATE.scFilterPriority = "__all__";
+  APP_STATE.scFilterTheme = "__all__";
+  APP_STATE.scPage = 1;
+  APP_STATE.scShowAll = false;
+  APP_STATE.spotcheckDomainId = "";
+  APP_STATE.spotcheckSelectedWords = new Set();
+  APP_STATE.spotcheckSetExact = false;
+  APP_STATE.addTopicId = null;
+  APP_STATE.addTopicName = "";
+  APP_STATE.addTopicExact = true;
+}
 
 // ----------------------------------------------------------------------------
 // File Ingestion & Inspection
@@ -167,6 +297,7 @@ function refreshTabularPreviewState() {
 }
 
 async function loadFilesFromUser(fileList) {
+  const gen = loadGeneration;
   APP_STATE.runError = null;
   const loaded = [];
   const usedNames = new Set();
@@ -176,8 +307,11 @@ async function loadFilesFromUser(fileList) {
     while (usedNames.has(sid)) { sid = `${file.name} (${n++})`; }
     usedNames.add(sid);
     const buf = await file.arrayBuffer();
+    if (gen !== loadGeneration) return;
     loaded.push(await inspectFileRecord(file.name, new Uint8Array(buf), sid));
+    if (gen !== loadGeneration) return;
   }
+  if (gen !== loadGeneration) return;
   APP_STATE.files = loaded;
   APP_STATE.isFixture = false;
   APP_STATE.groupMode = loaded.some(f => f.isStructuredNotes);
@@ -187,22 +321,6 @@ async function loadFilesFromUser(fileList) {
   APP_STATE.speakerCol = "";
   APP_STATE.duplicateIdPolicy = "per_row";
   refreshTabularPreviewState();
-  APP_STATE.dirty = true;
-  renderAll();
-}
-
-async function loadSampleFocusGroupNotes() {
-  APP_STATE.runError = null;
-  const loaded = [];
-  for (const s of ATLAS_SAMPLE_FILES) {
-    const bytes = base64ToUint8Array(s.base64);
-    loaded.push(await inspectFileRecord(s.name, bytes, s.source_id));
-  }
-  APP_STATE.files = loaded;
-  APP_STATE.isFixture = true;
-  APP_STATE.groupMode = true;
-  APP_STATE.includeObservations = false;
-  APP_STATE.tabularError = null;
   APP_STATE.dirty = true;
   renderAll();
 }
@@ -227,6 +345,18 @@ function getEffectiveRules() {
     APP_STATE.uploadedYamlRules.forEach(pushRule);
   }
   return rules;
+}
+
+// Detached copy of a rule list: exports keep reading the rules a run used even after the
+// analyst edits theme selection, match modes, or exclusion words in the live settings.
+function copyRulesDeep(rules) {
+  return (rules || []).map(r => ({
+    ...r,
+    roots_en: [...r.roots_en],
+    roots_es: [...r.roots_es],
+    context_fences: [...r.context_fences],
+    exclude_fences: [...r.exclude_fences],
+  }));
 }
 
 function groupLabelsFor(sourceIds) {
@@ -258,12 +388,14 @@ function buildGroupMatrix(results) {
 
 function executeAnalysis(preserveSessionOverride = false) {
   APP_STATE.runError = null;
+  // A fresh run replaces the export snapshot, so the previous download link no longer matches.
+  clearDownloadFallback();
   if (!preserveSessionOverride) {
     APP_STATE.sessionRulesOverride = null;
     APP_STATE.sessionOverrideLabel = "";
   }
   if (!APP_STATE.files.length) {
-    APP_STATE.runError = "Upload one or more files—or load the built-in Focus-Group Notes sample—before clicking Run Analysis.";
+    APP_STATE.runError = "Upload one or more files before clicking Run Analysis.";
     APP_STATE.results = null;
     renderAll();
     return;
@@ -365,6 +497,9 @@ function executeAnalysis(preserveSessionOverride = false) {
     }
 
     APP_STATE.results = results;
+    // Pin the rules this run was actually coded with, so exports can never pair this
+    // result set with a codebook built from settings the analyst changed afterwards.
+    APP_STATE.runRules = copyRulesDeep(rules);
     APP_STATE.groupMatrix = APP_STATE.groupMode ? buildGroupMatrix(results) : null;
     APP_STATE.excludedRows = excludedRows;
     APP_STATE.noteTakerThemes = noteTakerThemes;
@@ -407,8 +542,7 @@ function executeAnalysis(preserveSessionOverride = false) {
 // ----------------------------------------------------------------------------
 // Inline SVG Charts (Zero Altair / Zero External Libraries / Sharp at any Zoom)
 // ----------------------------------------------------------------------------
-function renderHorizontalBarSvg(items, valueMax, xAxisLabel, valueFormatter, opts = {}) {
-  if (!items.length) return `<p class="ed-hint">No themes to display.</p>`;
+function buildHorizontalBarSvgMarkup(items, valueMax, xAxisLabel, valueFormatter, opts = {}) {
   const svgId = opts.id || "";
   const titleText = opts.title || xAxisLabel;
   const rowH = 34;
@@ -433,23 +567,71 @@ function renderHorizontalBarSvg(items, valueMax, xAxisLabel, valueFormatter, opt
       : "";
     const dispLabel = dispLabels[idx];
     return `<g>` +
-      `<text x="${leftW - 12}" y="${y + 17}" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#1B2A4A">${escHtml(dispLabel)}<title>${escHtml(it.label)}</title></text>` +
+      `<text x="${leftW - 12}" y="${y + 17}" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#1B2A4A">${escHtml(dispLabel)}<title>${escHtml(it.label)}</title></text>` +
       `<rect x="${leftW}" y="${y + 4}" width="${barAreaW}" height="18" fill="#F8FAFC" rx="2"/>` +
       `<rect x="${leftW}" y="${y + 4}" width="${bw.toFixed(1)}" height="18" fill="#1B2A4A" rx="2"><title>${escHtml(it.label)}: ${escHtml(valueFormatter(it))}</title></rect>` +
       ciLine +
-      `<text x="${(leftW + bw + 8).toFixed(1)}" y="${y + 17}" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1A1A2E">${escHtml(valueFormatter(it))}</text>` +
+      `<text x="${(leftW + bw + 8).toFixed(1)}" y="${y + 17}" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1A1A2E">${escHtml(valueFormatter(it))}</text>` +
       `</g>`;
   }).join("");
 
   const axisY = topPad + items.length * rowH + 6;
   const idAttr = svgId ? ` id="${escHtml(svgId)}"` : "";
-  return `<div class="ed-svg-wrap"><svg${idAttr} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${svgH}" width="${totalW}" height="${svgH}" style="width:100%;max-width:${totalW}px;height:auto;display:block;" role="img" aria-label="${escHtml(titleText)}">` +
+  return `<svg${idAttr} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${svgH}" width="${totalW}" height="${svgH}" style="width:100%;max-width:${totalW}px;height:auto;display:block;" role="img" aria-label="${escHtml(titleText)}">` +
     `<title>${escHtml(titleText)}</title><desc>${escHtml(descSummary)}</desc>` +
     `<rect x="0" y="0" width="${totalW}" height="${svgH}" fill="#FFFFFF"/>` +
     `${rowsSvg}` +
     `<line x1="${leftW}" y1="${axisY}" x2="${leftW + barAreaW}" y2="${axisY}" stroke="#64748B" stroke-width="1"/>` +
-    `<text x="${leftW + barAreaW / 2}" y="${axisY + 22}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A4A5A">${escHtml(xAxisLabel)}</text>` +
-    `</svg></div>`;
+    `<text x="${leftW + barAreaW / 2}" y="${axisY + 22}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#4A4A5A">${escHtml(xAxisLabel)}</text>` +
+    `</svg>`;
+}
+
+function renderHorizontalBarSvg(items, valueMax, xAxisLabel, valueFormatter, opts = {}) {
+  if (!items.length) return `<p class="ed-hint">No themes to display.</p>`;
+  return `<div class="ed-svg-wrap">` +
+    buildHorizontalBarSvgMarkup(items, valueMax, xAxisLabel, valueFormatter, opts) +
+    `</div>`;
+}
+
+// The main theme chart is described by a single data object so the on-screen chart and
+// the downloadable .svg are produced from the same arguments no matter which tab is open
+// or whether the chart has been rendered into the DOM yet.
+function mainChartData(res, meta, groupMatrix, hideZeroThemes) {
+  if (meta.groupMode && groupMatrix) {
+    const visRows = hideZeroThemes ? groupMatrix.rows.filter(r => r.matching_turns > 0) : groupMatrix.rows;
+    if (!visRows.length) return null;
+    return {
+      items: visRows.map(r => ({ label: r.theme_label, value: r.matching_turns, groups: r.groups_reporting })),
+      valueMax: Math.max(...visRows.map(r => r.matching_turns), 1),
+      xAxisLabel: "Matched Notes Entries (note volume — not participant headcount)",
+      valueFormatter: it => `${it.value} (${it.groups}/${res.total_documents})`,
+      title: "ATLAS Notes Volume by Theme",
+    };
+  }
+  const sorted = [...res.frequencies].sort((a, b) => (b.prevalence_pct - a.prevalence_pct) || (b.matching_turns - a.matching_turns) || (a.domain_name < b.domain_name ? -1 : 1));
+  const vis = hideZeroThemes ? sorted.filter(f => f.matching_turns > 0) : sorted;
+  if (!vis.length) return null;
+  return {
+    items: vis.map(f => ({ label: f.domain_name, value: f.prevalence_pct, matches: f.matching_turns })),
+    valueMax: 100,
+    xAxisLabel: "Prevalence (% of analytical units)",
+    valueFormatter: it => `${it.value.toFixed(1)}% (${it.matches})`,
+    title: "ATLAS Theme Prevalence Across Analytical Units",
+  };
+}
+
+function mainChartSvgMarkup(data) {
+  return buildHorizontalBarSvgMarkup(data.items, data.valueMax, data.xAxisLabel, data.valueFormatter, { id: "atlas-main-chart-svg", title: data.title });
+}
+
+function renderMainChartHtml(data) {
+  if (!data) return `<p class="ed-hint">No themes to display.</p>`;
+  return `<div class="ed-svg-wrap">` + mainChartSvgMarkup(data) + `</div>`;
+}
+
+function mainChartSvgXml(data) {
+  if (!data) return null;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n` + mainChartSvgMarkup(data);
 }
 
 function getCsvDownloadSpec(res) {
@@ -554,8 +736,6 @@ function renderSetupSection() {
           <label class="ed-file-input-label">Choose files (.docx, .xlsx, .csv, .txt, .vtt)<input type="file" id="file-input" multiple accept=".docx,.xlsx,.csv,.txt,.vtt,.srt,.md"></label>
           <span class="ed-sep">|</span>
           <span class="ed-hint" style="margin:0;">or drag &amp; drop here</span>
-          <span class="ed-sep">|</span>
-          <button type="button" class="ed-text-btn" id="btn-load-sample">Load Sample Focus-Group Notes (2 files)</button>
         </div>
         ${chipsHtml}
         <div class="ed-controls-row">
@@ -622,6 +802,11 @@ function renderSetupSection() {
               `</div></div>` : ""}
           </div>
         </details>
+
+        <div class="ed-theme-actions">
+          <button type="button" class="ed-btn-primary" id="btn-run">Run Analysis</button>
+          <button type="button" class="ed-btn-secondary" id="btn-reset-all">Reset Page</button>
+        </div>
       </div>
     </div>
   </section>`;
@@ -632,7 +817,7 @@ function renderThemesTab() {
     return `<div class="ed-notice rust" role="alert">${escHtml(APP_STATE.runError)}</div>`;
   }
   if (!APP_STATE.results) {
-    return `<div class="ed-notice"><strong>Ready to analyze.</strong> Upload your Word notes, transcripts, or Excel/CSV survey above—or click <strong>Load Sample Focus-Group Notes</strong>—and click <strong>Run Analysis</strong>.</div>`;
+    return `<div class="ed-notice"><strong>Ready to analyze.</strong> Upload your Word notes, transcripts, or Excel/CSV survey above, then click <strong>Run Analysis</strong>.</div>`;
   }
 
   const res = APP_STATE.results;
@@ -640,10 +825,6 @@ function renderThemesTab() {
   const themesFound = res.frequencies.filter(f => f.documents_reporting > 0).length;
   const matchedEntries = res.tagged_turns.filter(t => t.matched_domains && t.matched_domains.length > 0).length;
   const unmatchedEntries = res.participant_turns_analyzed - matchedEntries;
-
-  const sampleBanner = meta.isFixture
-    ? `<div class="ed-notice teal"><strong>Sample practice data active</strong> — Built-in focus-group notes are loaded for demonstration only and are not real study findings.</div>`
-    : "";
 
   const dirtyBanner = APP_STATE.dirty
     ? `<div class="ed-notice rust">Settings or files changed since the last run. Click <strong>Run Analysis</strong> to refresh results.</div>`
@@ -680,7 +861,7 @@ function renderThemesTab() {
   else if (APP_STATE.activeSubtab === "discover") bodyHtml = renderSubtabDiscover(res, meta);
   else if (APP_STATE.activeSubtab === "spotcheck") bodyHtml = renderSubtabSpotcheck(res, meta);
 
-  return sampleBanner + dirtyBanner + provenanceBanner + kwDrawer + kpiStrip + subtabs + bodyHtml;
+  return dirtyBanner + provenanceBanner + kwDrawer + kpiStrip + subtabs + bodyHtml;
 }
 
 function renderSubtabSummary(res, meta) {
@@ -713,14 +894,7 @@ function renderSubtabSummary(res, meta) {
         ).join("") + `</tbody></table></div>`
       : `<p class="ed-hint">All active themes have 0 matches. Uncheck "Hide 0-match themes" to view all rows.</p>`;
 
-    const maxVol = Math.max(...visRows.map(r => r.matching_turns), 1);
-    const volItems = visRows.map(r => ({ label: r.theme_label, value: r.matching_turns, groups: r.groups_reporting }));
-    const volSvg = renderHorizontalBarSvg(
-      volItems, maxVol,
-      "Matched Notes Entries (note volume — not participant headcount)",
-      it => `${it.value} (${it.groups}/${res.total_documents})`,
-      { id: "atlas-main-chart-svg", title: "ATLAS Notes Volume by Theme" }
-    );
+    const volSvg = renderMainChartHtml(mainChartData(res, meta, gm, APP_STATE.hideZeroThemes));
 
     const sumTable = `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Theme</th><th>Focus Groups</th><th class="num">Theme Matches</th><th class="num">Verbatim Quotes</th><th class="num">Paraphrased Key Points</th>${meta.includeObservations ? '<th class="num">Note-Taker Observations</th>' : ""}</tr></thead><tbody>` +
       visRows.map(r => {
@@ -741,13 +915,7 @@ function renderSubtabSummary(res, meta) {
   } else {
     const sorted = [...res.frequencies].sort((a, b) => (b.prevalence_pct - a.prevalence_pct) || (b.matching_turns - a.matching_turns) || (a.domain_name < b.domain_name ? -1 : 1));
     const vis = APP_STATE.hideZeroThemes ? sorted.filter(f => f.matching_turns > 0) : sorted;
-    const indSvg = renderHorizontalBarSvg(
-      vis.map(f => ({ label: f.domain_name, value: f.prevalence_pct, matches: f.matching_turns })),
-      100,
-      "Prevalence (% of analytical units)",
-      it => `${it.value.toFixed(1)}% (${it.matches})`,
-      { id: "atlas-main-chart-svg", title: "ATLAS Theme Prevalence Across Analytical Units" }
-    );
+    const indSvg = renderMainChartHtml(mainChartData(res, meta, null, APP_STATE.hideZeroThemes));
     const indTable = `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Theme</th><th>Units Reporting</th><th class="num">Prevalence (%)</th><th class="num">Theme Matches</th></tr></thead><tbody>` +
       vis.map(f => `<tr><td>${escHtml(f.domain_name)}</td><td>${f.documents_reporting} of ${f.total_documents}</td><td class="num">${f.prevalence_pct.toFixed(1)}%</td><td class="num">${f.matching_turns}</td></tr>`).join("") +
       `</tbody></table></div>`;
@@ -757,13 +925,11 @@ function renderSubtabSummary(res, meta) {
       indSvg + `<h3 class="ed-h3">Theme Summary Table</h3>` + indTable;
   }
 
-  const csvSpec = getCsvDownloadSpec(res);
+  // One button: the archive carries every export this run can produce (Word report,
+  // Excel workbook, inventories, chart SVG, codebook, manifest, spot-check report).
   const dlBar = `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-primary" id="btn-dl-docx">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-xlsx">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-csv">${escHtml(csvSpec.label)}</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-svg">Download Chart (.svg)</button>` +
-    `</div>`;
+    `<button type="button" class="ed-btn-primary" id="btn-dl-zip">Download All Results (.zip)</button>` +
+    `</div>` + downloadFallbackHtml();
 
   const exclDrawer = APP_STATE.excludedRows.length
     ? `<details class="ed-drawer"><summary>Excluded Questions &amp; Session Headers (${APP_STATE.excludedRows.length} items skipped — click to verify)</summary><div class="ed-drawer-body"><div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Source File</th><th class="num">Row</th><th>Reason</th><th>Skipped Text</th></tr></thead><tbody>` +
@@ -1024,7 +1190,7 @@ function renderSubtabSpotcheck(res, meta) {
     `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Review Priority</th><th>Theme</th><th>Matched</th><th>Full Word</th><th class="num">Matches</th><th>Why Flagged</th></tr></thead><tbody>` +
     Array.from(grouped.values()).map(g => `<tr><td>${escHtml(g.prio)}</td><td>${escHtml(g.domain_name)}</td><td>${escHtml(g.matched_span)}</td><td>${escHtml(g.full_word)}</td><td class="num">${g.count}</td><td>${escHtml(g.reason)}</td></tr>`).join("") +
     `</tbody></table></div>` +
-    `<div style="margin-bottom:18px;"><button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck">Download Spot-Check Report (.csv)</button></div>` +
+    `<div style="margin-bottom:18px;"><button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck">Download Spot-Check Report (.csv)</button>` + downloadFallbackHtml() + `</div>` +
     `<div style="padding-top:16px;border-top:2px solid var(--ui-navy);">` +
     `<h3 class="ed-h3" style="margin-top:0;">Exclude False Matches from a Theme</h3>` +
     `<div class="ed-inline-field" style="max-width:360px;"><label for="sc-domain">Theme to tighten</label><select id="sc-domain" class="ed-select">${flaggedDomains.map(([id, nm]) => `<option value="${escHtml(id)}" ${id === APP_STATE.spotcheckDomainId ? "selected" : ""}>${escHtml(nm)} (${escHtml(id)})</option>`).join("")}</select></div>` +
@@ -1066,26 +1232,17 @@ function renderExportsTab() {
       `</tbody></table></div>` + ciSvg;
   }
 
-  const csvSpec = getCsvDownloadSpec(res);
-  const showSeparateVerbatim = csvSpec.filename !== "coded_evidence_inventory.csv" && csvSpec.rows.length < res.quotes.length;
   return `<h2 class="ed-h2" style="margin-top:0;">Analyst Downloads</h2>` +
     `<p class="ed-hint" style="margin-top:0;">Generated directly inside your browser from the active run snapshot.</p>` +
     `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-primary" id="btn-dl-docx-2">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-xlsx-2">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-csv-2">Download All Coded Evidence (.csv)</button>` +
-    (showSeparateVerbatim ? `<button type="button" class="ed-btn-secondary" id="btn-dl-verbatim-2">${escHtml(csvSpec.label)}</button>` : "") +
+    `<button type="button" class="ed-btn-primary" id="btn-dl-zip-2">Download All Results (.zip)</button>` +
     `<button type="button" class="ed-btn-secondary" id="btn-dl-yaml-2">Save Active Themes (.yaml)</button>` +
-    `</div>` +
+    `</div>` + downloadFallbackHtml() +
     ciSection +
     `<h2 class="ed-h2">Audit &amp; Reproducibility Files</h2>` +
-    `<div class="ed-notice teal"><strong>Cryptographic Provenance Active:</strong> Every uploaded file and theme prevalence row is bound by a deterministic SHA-256 digest matching the ATLAS Python reference engine.</div>` +
-    `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-manifest">Download Provenance Manifest (.json)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck-2">Download Spot-Check Report (.csv)</button>` +
-    `</div>` +
+    `<div class="ed-notice teal"><strong>Cryptographic Provenance Active:</strong> Every uploaded file and theme prevalence row is bound by a deterministic SHA-256 digest matching the ATLAS Python reference engine. The provenance manifest (<span style="font-family:monospace;">provenance_manifest.json</span>) and the spot-check report (<span style="font-family:monospace;">atlas_spot_check_report.csv</span>) ship inside the results bundle.</div>` +
     `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Source File</th><th>SHA-256 Digest</th></tr></thead><tbody>` +
-    Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:12px;">${escHtml(sha)}</td></tr>`).join("") +
+    Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:13.5px;">${escHtml(sha)}</td></tr>`).join("") +
     `</tbody></table></div>`;
 }
 
@@ -1111,6 +1268,7 @@ function renderGuideTab() {
 
 function renderAll() {
   const root = document.getElementById("atlas-app");
+  retireStaleDownload();
   const statusText = APP_STATE.results
     ? (APP_STATE.dirty ? "Inputs changed — click Run Analysis" : `${APP_STATE.results.quotes.length} matches across ${APP_STATE.results.total_documents} ${APP_STATE.runMeta.groupMode ? "groups" : "units"}`)
     : `${APP_STATE.files.length} ${APP_STATE.files.length === 1 ? "file" : "files"} staged`;
@@ -1128,7 +1286,6 @@ function renderAll() {
       </div>
       <div class="ed-masthead-right">
         <span class="ed-status-pill ${APP_STATE.dirty ? "is-dirty" : ""}">${escHtml(statusText)}</span>
-        <button type="button" class="ed-btn-primary" id="btn-run">Run Analysis</button>
       </div>
     </header>
     ${renderSetupSection()}
@@ -1140,44 +1297,131 @@ function renderAll() {
     <main>${mainContent}</main>
     <footer class="ed-footer">
       <span>ATLAS Standalone Browser Edition (Non-AI Deterministic Engine) · Zero External Network Calls · MIT License</span>
-      <span>Questions or help using or adapting ATLAS? Contact Victoria Cholette (<a href="https://github.com/dphdame" target="_blank" rel="noopener noreferrer">@dphdame</a> · <a href="mailto:hello@tooearlytosay.com">hello@tooearlytosay.com</a>)</span>
+      <span>Questions or help using or adapting ATLAS? (<a href="https://github.com/dphdame" target="_blank" rel="noopener noreferrer">@dphdame</a> · <a href="mailto:hello@tooearlytosay.com">hello@tooearlytosay.com</a>)</span>
     </footer>`;
 
   bindEvents();
+  // A re-render rebuilds the download-bar slots, so re-attach the last download link.
+  refreshDownloadFallback();
 }
 
 // ----------------------------------------------------------------------------
 // Event Wiring
 // ----------------------------------------------------------------------------
-function downloadEvidenceCsv(useTab1Spec) {
-  const res = APP_STATE.results;
-  if (!res) return;
-  const spec = useTab1Spec ? getCsvDownloadSpec(res) : { filename: "coded_evidence_inventory.csv", rows: res.quotes };
+function evidenceCsvText(res, rows) {
   const includeResp = Boolean(res.has_respondent_id && res.quotes.some(q => String(q.respondent_id || "").trim()));
   const headers = ["domain_id","domain_name","source_id","unit_id",...(includeResp ? ["respondent_id"] : []),"line_number","speaker","evidence_type","question_id","match_text","text","source_sha256"];
-  triggerDownload(rowsToCsv(headers, spec.rows), spec.filename, "text/csv;charset=utf-8");
+  return rowsToCsv(headers, rows);
 }
 
-function downloadChartSvg() {
-  const svg = document.getElementById("atlas-main-chart-svg");
-  if (!svg) return;
-  const serializer = new XMLSerializer();
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n` + serializer.serializeToString(svg);
-  triggerDownload(xml, "atlas_theme_chart.svg", "image/svg+xml;charset=utf-8");
+function spotcheckCsvText(res) {
+  const headers = ["risk_level","domain_id","domain_name","matched_span","full_word","extension_words","spelling_words","flag_codes","flag_reason","suggested_fix","speaker","source_id","line_number","text"];
+  return rowsToCsv(headers, res.audit_rows);
 }
 
 function downloadSpotcheckCsv() {
   const res = APP_STATE.results;
   if (!res) return;
-  const headers = ["risk_level","domain_id","domain_name","matched_span","full_word","extension_words","spelling_words","flag_codes","flag_reason","suggested_fix","speaker","source_id","line_number","text"];
-  triggerDownload(rowsToCsv(headers, res.audit_rows), "atlas_spot_check_report.csv", "text/csv;charset=utf-8");
+  triggerDownload(spotcheckCsvText(res), "atlas_spot_check_report.csv", "text/csv;charset=utf-8");
+}
+
+// A download describes one coherent run. Capture every piece of state the archives read
+// BEFORE the first await, so a settings change or a fresh analysis landing mid-build can
+// never mix two runs inside one archive.
+function captureRunSnapshot() {
+  const res = APP_STATE.results;
+  const runRules = APP_STATE.runRules;
+  // No run, or a run with no pinned rules, means there is no coherent bundle to build.
+  if (!res || !runRules) return null;
+  return {
+    results: res,
+    runMetaRef: APP_STATE.runMeta,
+    meta: { ...APP_STATE.runMeta },
+    groupMatrix: APP_STATE.groupMatrix,
+    discovery: APP_STATE.discovery,
+    discoveryOverlap: APP_STATE.discoveryOverlap,
+    excludedRows: APP_STATE.excludedRows,
+    hideZeroThemes: APP_STATE.hideZeroThemes,
+    rules: copyRulesDeep(runRules),
+  };
+}
+
+function runSnapshotIsCurrent(snap) {
+  return Boolean(snap && APP_STATE.results === snap.results && APP_STATE.runMeta === snap.runMetaRef);
+}
+
+function snapshotChartXml(snap) {
+  return mainChartSvgXml(mainChartData(snap.results, snap.meta, snap.groupMatrix, snap.hideZeroThemes));
+}
+
+// One-click bundle: every export the analyst would otherwise save one by one, in a
+// single .zip. Built from the same builders the individual buttons use, so the bundle
+// can never drift from the standalone downloads, and every entry comes from `snap`.
+async function buildResultsZipBlob(snap) {
+  const res = snap.results;
+  const meta = snap.meta;
+  const entries = new Map();
+
+  const docxBlob = await buildSummaryReportDocx(res, meta, snap.groupMatrix, snap.discovery, snap.discoveryOverlap, snap.excludedRows);
+  entries.set("atlas_summary_report.docx", new Uint8Array(await docxBlob.arrayBuffer()));
+
+  const xlsxBlob = await buildFrequenciesXlsx(res, meta);
+  entries.set("atlas_theme_frequencies.xlsx", new Uint8Array(await xlsxBlob.arrayBuffer()));
+
+  entries.set("coded_evidence_inventory.csv", evidenceCsvText(res, res.quotes));
+  const csvSpec = getCsvDownloadSpec(res);
+  if (csvSpec.filename !== "coded_evidence_inventory.csv") {
+    entries.set(csvSpec.filename, evidenceCsvText(res, csvSpec.rows));
+  }
+
+  // Built from the run data, not from the DOM, so both download bars ship the same chart
+  // whether or not the Themes tab is the one currently on screen.
+  const svgXml = snapshotChartXml(snap);
+  if (svgXml) entries.set("atlas_theme_chart.svg", svgXml);
+
+  entries.set("atlas_spot_check_report.csv", spotcheckCsvText(res));
+  entries.set("atlas_active_codebook.yaml", serializeCodebookYaml(snap.rules, "ATLAS Active Themes"));
+  entries.set("provenance_manifest.json", JSON.stringify(buildProvenanceManifest(res, meta), null, 2) + "\n");
+
+  return writeZipArchive(entries, "application/zip");
+}
+
+async function downloadResultsZip() {
+  const snap = captureRunSnapshot();
+  if (!snap) {
+    APP_STATE.runError = "Run Analysis before downloading the results bundle (.zip).";
+    renderAll();
+    return;
+  }
+  let zipBlob = null;
+  let failure = null;
+  try {
+    zipBlob = await buildResultsZipBlob(snap);
+  } catch (err) {
+    failure = err;
+  }
+  if (!zipBlob) {
+    // Translate the builder failure into visible app state instead of a dead button click.
+    APP_STATE.runError = `Could not generate the results bundle (.zip): ${failure && failure.message ? failure.message : failure}`;
+    renderAll();
+    return;
+  }
+  if (!runSnapshotIsCurrent(snap)) {
+    // A different run replaced this one while the archives were being built; the bundle on
+    // hand is stale, so withhold it rather than save a file the analyst did not ask for.
+    APP_STATE.runError = "Analysis changed while the results bundle was being generated. Run Analysis again, then retry Download All Results (.zip).";
+    renderAll();
+    return;
+  }
+  triggerDownload(zipBlob, "atlas_results_bundle.zip", "application/zip");
 }
 
 function bindEvents() {
   const $ = id => document.getElementById(id);
 
-  if ($("btn-run")) $("btn-run").onclick = () => executeAnalysis(true);
-  if ($("btn-load-sample")) $("btn-load-sample").onclick = () => loadSampleFocusGroupNotes();
+  const wireBtn = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  wireBtn("btn-run", () => executeAnalysis(true));
+  wireBtn("btn-reset-all", () => { resetApp(); renderAll(); });
 
   const fileInput = $("file-input");
   if (fileInput) {
@@ -1243,10 +1487,12 @@ function bindEvents() {
 
   if ($("yaml-input")) {
     $("yaml-input").onchange = async e => {
+      const gen = loadGeneration;
       const f = e.target.files && e.target.files[0];
       if (!f) return;
       try {
         const text = await f.text();
+        if (gen !== loadGeneration) return;
         const parsed = parseSimpleYaml(text);
         const rules = normalizeCodebookRules(parsed);
         if (!rules.length) throw new Error(`Uploaded theme file '${f.name}' contains no themes.`);
@@ -1256,6 +1502,7 @@ function bindEvents() {
         APP_STATE.runError = null;
         APP_STATE.dirty = true;
       } catch (err) {
+        if (gen !== loadGeneration) return;
         APP_STATE.runError = `Could not parse custom theme file: ${err.message || err}`;
       }
       renderAll();
@@ -1392,41 +1639,20 @@ function bindEvents() {
   }
 
   // Downloads
-  const doDocx = async () => {
-    const blob = await buildSummaryReportDocx(APP_STATE.results, APP_STATE.runMeta, APP_STATE.groupMatrix, APP_STATE.discovery, APP_STATE.discoveryOverlap, APP_STATE.excludedRows);
-    triggerDownload(blob, "atlas_summary_report.docx");
-  };
-  const doXlsx = async () => {
-    const blob = await buildFrequenciesXlsx(APP_STATE.results, APP_STATE.runMeta);
-    triggerDownload(blob, "atlas_theme_frequencies.xlsx");
-  };
-  const doManifest = () => {
-    const mf = buildProvenanceManifest(APP_STATE.results, APP_STATE.runMeta);
-    triggerDownload(JSON.stringify(mf, null, 2) + "\n", "provenance_manifest.json", "application/json;charset=utf-8");
-  };
   const doYaml = () => {
     const y = serializeCodebookYaml(getEffectiveRules(), "ATLAS Active Themes");
     triggerDownload(y, "atlas_active_codebook.yaml", "application/x-yaml;charset=utf-8");
   };
 
-  if ($("btn-dl-docx")) $("btn-dl-docx").onclick = doDocx;
-  if ($("btn-dl-docx-2")) $("btn-dl-docx-2").onclick = doDocx;
-  if ($("btn-dl-xlsx")) $("btn-dl-xlsx").onclick = doXlsx;
-  if ($("btn-dl-xlsx-2")) $("btn-dl-xlsx-2").onclick = doXlsx;
-  if ($("btn-dl-csv")) $("btn-dl-csv").onclick = () => downloadEvidenceCsv(true);
-  if ($("btn-dl-svg")) $("btn-dl-svg").onclick = downloadChartSvg;
-  if ($("btn-dl-csv-2")) $("btn-dl-csv-2").onclick = () => downloadEvidenceCsv(false);
-  if ($("btn-dl-verbatim-2")) $("btn-dl-verbatim-2").onclick = () => downloadEvidenceCsv(true);
+  wireBtn("btn-dl-zip", downloadResultsZip);
+  wireBtn("btn-dl-zip-2", downloadResultsZip);
   if ($("btn-dl-yaml-2")) $("btn-dl-yaml-2").onclick = doYaml;
-  if ($("btn-dl-manifest")) $("btn-dl-manifest").onclick = doManifest;
   if ($("btn-dl-spotcheck")) $("btn-dl-spotcheck").onclick = downloadSpotcheckCsv;
-  if ($("btn-dl-spotcheck-2")) $("btn-dl-spotcheck-2").onclick = downloadSpotcheckCsv;
 }
 
 // Expose deterministic testing/parity hook
 window.__ATLAS_API__ = {
   state: APP_STATE,
-  loadSampleFocusGroupNotes,
   executeAnalysis,
   inspectFileRecord,
   refreshTabularPreviewState,

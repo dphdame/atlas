@@ -7,12 +7,14 @@ ATLAS_Workbench.html (Zero-Install Browser Edition v1.2).
 from __future__ import annotations
 
 import csv
+import io
 import json
 import os
 import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 import docx
@@ -87,6 +89,28 @@ def _make_multisheet_survey_xlsx(path: Path) -> None:
     wb.save(str(path))
 
 
+BUNDLE_NAME = "atlas_results_bundle.zip"
+
+
+def _download_results_bundle(page, selector: str, dest: Path) -> Path:
+    """Click a Download All Results (.zip) button, save the archive, and CRC-check it."""
+    with page.expect_download() as dl:
+        page.locator(selector).click()
+    assert dl.value.suggested_filename == BUNDLE_NAME, dl.value.suggested_filename
+    dl.value.save_as(str(dest))
+    with zipfile.ZipFile(dest) as zf:
+        assert zf.testzip() is None, f"{dest.name} failed its CRC check"
+    return dest
+
+
+def _bundle_member(bundle: Path, member: str) -> bytes:
+    """Read one named member out of a results bundle, failing loudly when it is absent."""
+    with zipfile.ZipFile(bundle) as zf:
+        names = set(zf.namelist())
+        assert member in names, f"{member} missing from {bundle.name} (has {sorted(names)})"
+        return zf.read(member)
+
+
 def run_parity_suite() -> None:
     assert HTML_PATH.is_file() and ASPX_PATH.is_file(), "Missing built standalone files"
     assert HTML_PATH.read_bytes() == ASPX_PATH.read_bytes(), ".html and .aspx must be byte-identical"
@@ -101,6 +125,11 @@ def run_parity_suite() -> None:
     # External script/link check in raw HTML
     assert not re.search(r"<script[^>]+src=|<link[^>]+href=['\"]https?://", html_text, re.I), "External script/CSS link found!"
     print("[ok] Zero external script/CSS references in HTML source")
+
+    assert "ATLAS_SAMPLE_FILES" not in html_text and 'id="btn-load-sample"' not in html_text, (
+        "Browser Edition must ship with zero built-in sample documents"
+    )
+    print("[ok] Zero built-in sample documents embedded (upload-only intake)")
 
     if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH") and Path.home().joinpath("code/playwright-browsers").exists(): os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(Path.home() / "code/playwright-browsers")
     external_reqs: list[str] = []
@@ -138,7 +167,13 @@ def run_parity_suite() -> None:
             # -----------------------------------------------------------------
             # Test 1: Sample Focus-Group Notes — Core 10, Core 10 + Add-Ons 5, + Observations
             # -----------------------------------------------------------------
-            page.locator("#btn-load-sample").click()
+            # The page ships with zero built-in documents, so the sample fixtures are
+            # uploaded explicitly through the normal file input.
+            sample_treatment = ATLAS_REPO / "data" / "samples" / "software_test_gbi_group_treatment.docx"
+            sample_control = ATLAS_REPO / "data" / "samples" / "software_test_gbi_group_control.docx"
+            page.locator("#file-input").set_input_files([str(sample_treatment), str(sample_control)])
+            page.locator(".ed-chip", has_text="software_test_gbi_group_treatment.docx").wait_for(timeout=15000)
+            page.locator(".ed-chip", has_text="software_test_gbi_group_control.docx").wait_for(timeout=15000)
             page.locator("#btn-run").click()
             page.locator('[data-kpi="matches"]').wait_for(timeout=10000)
 
@@ -161,9 +196,14 @@ def run_parity_suite() -> None:
                 }}""")
                 py_m = py["manifest"]
                 br_m = br["manifest"]
+                # The browser records each uploaded Word file under its file name, while the
+                # Python reference walks the same fixtures at data/samples/<name>. Compare the
+                # SHA-256 digests keyed by basename so every file's hash is still checked exactly.
+                br_hashes = {Path(k).name: v for k, v in br_m["file_hashes"].items()}
+                py_hashes = {Path(k).name: v for k, v in py_m["file_hashes"].items()}
                 assert br_m["total_documents"] == py_m["total_documents"], f"{label}: total_documents mismatch"
                 assert br_m["participant_turns_analyzed"] == py_m["participant_turns_analyzed"], f"{label}: entries mismatch {br_m['participant_turns_analyzed']} != {py_m['participant_turns_analyzed']}"
-                assert br_m["file_hashes"] == py_m["file_hashes"], f"{label}: SHA-256 file_hashes mismatch!"
+                assert br_hashes == py_hashes, f"{label}: SHA-256 file_hashes mismatch!"
                 assert len(br["results"]["quotes"]) == len(py["res"]["quotes_df"]), f"{label}: quotes len mismatch"
                 assert len(br["results"]["audit_rows"]) == len(py["audit"]), f"{label}: spotcheck len mismatch ({len(br['results']['audit_rows'])} vs {len(py['audit'])})"
                 py_dom = {d["domain_id"]: d for d in py_m["domains"]}
@@ -214,35 +254,32 @@ def run_parity_suite() -> None:
             assert reset_n == before_n
             print("[ok] Discover Unlisted Themes offline NMF + 1-click Add Theme + Reset works")
 
-            # Download real .docx, .xlsx, .csv (Direct Quotes only), and .svg chart and validate with Python!
+            # Tab 1 offers one primary button. Every export that used to sit beside it --
+            # the .docx report, .xlsx workbook, tab CSV spec, and .svg chart -- now travels
+            # inside the bundle. Download it once and verify each member with Python readers.
             page.locator('[data-subtab="summary"]').click()
-            assert page.locator("#btn-dl-csv").inner_text().strip() == "Download Direct Quotes (.csv)"
-            with page.expect_download() as dl_csv_notes:
-                page.locator("#btn-dl-csv").click()
-            csv_notes_out = tmp / "direct_quotes.csv"
-            dl_csv_notes.value.save_as(str(csv_notes_out))
-            with open(csv_notes_out, encoding="utf-8-sig", newline="") as fh:
-                dq_rows = list(csv.DictReader(fh))
+            assert page.locator("#btn-dl-zip").inner_text().strip() == "Download All Results (.zip)"
+            for removed_id in ("#btn-dl-docx", "#btn-dl-xlsx", "#btn-dl-csv", "#btn-dl-svg"):
+                assert page.locator(removed_id).count() == 0, f"Tab 1 must not offer {removed_id} beside the bundle"
+            tab1_bundle = _download_results_bundle(page, "#btn-dl-zip", tmp / "tab1_bundle.zip")
+            dq_rows = list(csv.DictReader(io.StringIO(_bundle_member(tab1_bundle, "direct_quotes_inventory.csv").decode("utf-8-sig"))))
             assert len(dq_rows) == 6 and all(r["evidence_type"] == "notable_quote_verbatim" for r in dq_rows), dq_rows
-            print("[ok] Notes Tab 1 'Download Direct Quotes (.csv)' exports strictly notable_quote_verbatim rows (6/6)")
+            print("[ok] Tab 1 ships one 'Download All Results (.zip)'; its direct_quotes_inventory.csv member holds strictly notable_quote_verbatim rows (6/6)")
 
-            with page.expect_download() as dl_svg:
-                page.locator("#btn-dl-svg").click()
-            svg_out = tmp / "atlas_theme_chart.svg"
-            dl_svg.value.save_as(str(svg_out))
-            svg_root = ET.fromstring(svg_out.read_text(encoding="utf-8"))
+            svg_root = ET.fromstring(_bundle_member(tab1_bundle, "atlas_theme_chart.svg").decode("utf-8"))
             assert svg_root.tag.endswith("svg")
             assert any(el.tag.endswith("title") and (el.text or "").strip() for el in svg_root)
             assert any(el.tag.endswith("desc") and (el.text or "").strip() for el in svg_root)
-            print("[ok] 1-click 'Download Chart (.svg)' exports valid WCAG-accessible SVG with <title> and <desc>")
+            print("[ok] Bundle member 'atlas_theme_chart.svg' is a valid WCAG-accessible SVG with <title> and <desc>")
 
-            with page.expect_download() as dl_docx:
-                page.locator("#btn-dl-docx").click()
             docx_out = tmp / "br_report.docx"
-            dl_docx.value.save_as(str(docx_out))
+            docx_out.write_bytes(_bundle_member(tab1_bundle, "atlas_summary_report.docx"))
             d_obj = docx.Document(str(docx_out))
             d_txt = "\n".join(p.text for p in d_obj.paragraphs) + "\n" + "\n".join(c.text for t in d_obj.tables for r in t.rows for c in r.cells)
-            assert "SOFTWARE_TEST FIXTURE" in d_txt and "1. Summary at a Glance" in d_txt and "Technical and Audit Appendix" in d_txt and "Appendix D. Skipped Questions and Session Headers" in d_txt
+            # The Browser Edition ships no built-in fixtures, so the report must NOT print the
+            # practice-data notice; it still declares its corpus and section structure.
+            assert "ATLAS Qualitative Summary Report" in d_txt and "1. Summary at a Glance" in d_txt and "Technical and Audit Appendix" in d_txt and "Appendix D. Skipped Questions and Session Headers" in d_txt
+            assert "Practice Data Notice" not in d_txt, "Report claims built-in sample files that are no longer embedded"
             assert len(d_obj.inline_shapes) >= 1, "Expected embedded bar chart PNG in Browser Word report!"
             assert abs(d_obj.sections[0].left_margin.inches - 0.9) < 0.02
             assert "header_or_summary_table" not in d_txt, "Raw internal parser code leaked into report!"
@@ -255,18 +292,176 @@ def run_parity_suite() -> None:
             assert sum_counts == sorted(sum_counts, reverse=True), f"Theme Counts Breakdown not sorted descending: {sum_counts}"
             print("[ok] Browser-generated two-layer Word Summary Report (.docx) verified: embedded PNG chart, 0.9in margins, short labels, descending sort, Technical Appendix")
 
-            with page.expect_download() as dl_xlsx:
-                page.locator("#btn-dl-xlsx").click()
+            # Safari/Edge fallback: a visible direct link to the last download sits under the bar
+            fallback_links = page.locator(".ed-dl-fallback a")
+            assert fallback_links.count() >= 1, "Missing download fallback link under the download bar"
+            assert page.locator(".ed-dl-fallback").first.is_visible(), "Download fallback link is hidden"
+            fb_href = fallback_links.first.get_attribute("href")
+            fb_name = fallback_links.first.get_attribute("download")
+            assert fb_href.startswith("blob:") and fb_name == BUNDLE_NAME, (fb_href, fb_name)
+            with page.expect_download() as dl_fallback:
+                fallback_links.first.click()
+            assert dl_fallback.value.suggested_filename == BUNDLE_NAME
+            print(f"[ok] Visible one-tap fallback link renders and re-downloads ({fb_name})")
+
+            # The blob URL is released after ~15s, so the fallback link must retire with it
+            # instead of offering a Save link that can no longer work.
+            page.wait_for_timeout(16000)
+            assert page.evaluate("() => window.__ATLAS_API__.state.lastDownload") is None, "lastDownload not cleared after blob URL expiry"
+            assert page.locator(".ed-dl-fallback a").count() == 0, "Stale Save link left after blob URL expiry"
+            assert not page.locator(".ed-dl-fallback").first.is_visible(), "Stale download fallback still visible after expiry"
+            print("[ok] Download fallback retires once its 15s blob URL expires (no dead Save link)")
+
             xlsx_out = tmp / "br_freq.xlsx"
-            dl_xlsx.value.save_as(str(xlsx_out))
+            xlsx_out.write_bytes(_bundle_member(tab1_bundle, "atlas_theme_frequencies.xlsx"))
             wb_obj = openpyxl.load_workbook(str(xlsx_out))
             assert wb_obj.sheetnames == ["Empirical Frequencies", "Coded Evidence", "Methodology & Audit"], wb_obj.sheetnames
-            print("[ok] Browser-generated Excel workbook (.xlsx) opens cleanly in openpyxl with all 3 sheets")
+            print("[ok] Bundle member 'atlas_theme_frequencies.xlsx' opens cleanly in openpyxl with all 3 sheets")
+
+            # 1-click "Download All Results (.zip)" bundle: click the primary button, save the
+            # archive, and unpack it with Python's own zipfile so the container is verified by
+            # an independent reader rather than by the same JS writer that produced it.
+            with page.expect_download() as dl_zip:
+                page.locator("#btn-dl-zip").click()
+            assert dl_zip.value.suggested_filename == "atlas_results_bundle.zip", dl_zip.value.suggested_filename
+            zip_out = tmp / "atlas_results_bundle.zip"
+            dl_zip.value.save_as(str(zip_out))
+            zip_state = page.evaluate("""() => {
+                const res = window.__ATLAS_API__.state.results;
+                return {
+                    quotes: res.quotes.length,
+                    direct: res.quotes.filter(q => q.evidence_type === "notable_quote_verbatim").length,
+                };
+            }""")
+            with zipfile.ZipFile(zip_out) as zf:
+                names = set(zf.namelist())
+                required_members = {
+                    "atlas_summary_report.docx",
+                    "atlas_theme_frequencies.xlsx",
+                    "coded_evidence_inventory.csv",
+                    "atlas_theme_chart.svg",
+                    "provenance_manifest.json",
+                    "atlas_active_codebook.yaml",
+                    "atlas_spot_check_report.csv",
+                }
+                missing = required_members - names
+                assert not missing, f"Results bundle missing {sorted(missing)} (has {sorted(names)})"
+                assert "direct_quotes_inventory.csv" in names, (
+                    f"Bundle must carry the tab's own CSV spec filename, has {sorted(names)}"
+                )
+                assert zf.testzip() is None, "Results bundle failed its CRC check"
+                for member in ("atlas_summary_report.docx", "atlas_theme_frequencies.xlsx"):
+                    assert zipfile.is_zipfile(io.BytesIO(zf.read(member))), f"{member} is not a valid ZIP container"
+                docx.Document(io.BytesIO(zf.read("atlas_summary_report.docx")))
+                openpyxl.load_workbook(io.BytesIO(zf.read("atlas_theme_frequencies.xlsx")))
+                bundled_manifest = json.loads(zf.read("provenance_manifest.json").decode("utf-8"))
+                bundled_codebook = yaml.safe_load(zf.read("atlas_active_codebook.yaml").decode("utf-8"))
+                bundled_rows = list(csv.DictReader(io.StringIO(zf.read("coded_evidence_inventory.csv").decode("utf-8-sig"))))
+                direct_rows = list(csv.DictReader(io.StringIO(zf.read("direct_quotes_inventory.csv").decode("utf-8-sig"))))
+                bundled_svg = ET.fromstring(zf.read("atlas_theme_chart.svg").decode("utf-8"))
+                tab1_payloads = {name: zf.read(name) for name in
+                                 ("coded_evidence_inventory.csv", "atlas_spot_check_report.csv", "atlas_theme_chart.svg")}
+            assert bundled_svg.tag.endswith("svg"), bundled_svg.tag
+            assert any(el.tag.endswith("title") and (el.text or "").strip() for el in bundled_svg)
+            assert any(el.tag.endswith("desc") and (el.text or "").strip() for el in bundled_svg)
+            assert bundled_manifest["total_documents"] == 2 and bundled_manifest["file_hashes"], bundled_manifest
+            assert bundled_codebook["domains"], "Bundled active codebook exported no themes"
+            assert len(bundled_rows) == zip_state["quotes"], f"Bundled coded evidence has {len(bundled_rows)} rows, page has {zip_state['quotes']}"
+            assert len(direct_rows) == zip_state["direct"] == 6, direct_rows
+            print(f"[ok] 'Download All Results (.zip)' bundle verified by Python zipfile: {len(names)} members ({sorted(names)}), valid embedded .docx/.xlsx/svg, {len(bundled_rows)} coded rows, {len(direct_rows)} direct quotes, parseable manifest + codebook")
+
+            # The Exports tab has its own bundle button and must ship the SAME archive, chart
+            # included, even though that tab never renders the chart into the DOM.
+            page.locator('[data-tab="exports"]').click()
+            page.locator("#btn-dl-zip-2").wait_for(timeout=5000)
+            # The Analyst Downloads bar is the bundle plus the live-theme codebook. The
+            # provenance manifest and spot-check report live inside the bundle, so their
+            # separate buttons (and the whole Audit download bar) are gone.
+            assert page.locator("#btn-dl-yaml-2").inner_text().strip() == "Save Active Themes (.yaml)"
+            for removed_id in ("#btn-dl-docx-2", "#btn-dl-xlsx-2", "#btn-dl-csv-2", "#btn-dl-verbatim-2",
+                               "#btn-dl-manifest", "#btn-dl-spotcheck-2"):
+                assert page.locator(removed_id).count() == 0, f"Exports tab must not offer the redundant {removed_id}"
+            zip2_out = _download_results_bundle(page, "#btn-dl-zip-2", tmp / "atlas_results_bundle_exports.zip")
+            with zipfile.ZipFile(zip2_out) as zf2:
+                names_tab2 = set(zf2.namelist())
+                assert "atlas_theme_chart.svg" in names_tab2, f"Exports-tab bundle omitted the chart: {sorted(names_tab2)}"
+                et2 = ET.fromstring(zf2.read("atlas_theme_chart.svg").decode("utf-8"))
+                assert et2.tag.endswith("svg") and et2.get("id") == "atlas-main-chart-svg", et2.tag
+                for member, payload in tab1_payloads.items():
+                    assert zf2.read(member) == payload, f"{member} differs between the Themes-tab and Exports-tab bundles"
+            assert names_tab2 == names, f"Tab 1 and Tab 2 bundles differ: {sorted(names_tab2 ^ names)}"
+            with page.expect_download() as dl_yaml:
+                page.locator("#btn-dl-yaml-2").click()
+            assert dl_yaml.value.suggested_filename == "atlas_active_codebook.yaml", dl_yaml.value.suggested_filename
+            yaml_out = tmp / "active_codebook.yaml"
+            dl_yaml.value.save_as(str(yaml_out))
+            live_codebook_ids = {d["id"] for d in yaml.safe_load(yaml_out.read_text(encoding="utf-8"))["domains"]}
+            bundled_codebook_ids = {d["id"] for d in yaml.safe_load(_bundle_member(zip2_out, "atlas_active_codebook.yaml").decode("utf-8"))["domains"]}
+            assert live_codebook_ids and live_codebook_ids == bundled_codebook_ids, (
+                f"Live .yaml download diverged from the bundled codebook: {sorted(live_codebook_ids ^ bundled_codebook_ids)}"
+            )
+            page.locator('[data-tab="themes"]').click()
+            page.locator("#btn-dl-zip").wait_for(timeout=5000)
+            print(f"[ok] Exports-tab 'Download All Results (.zip)' ships the identical {len(names_tab2)}-member archive, chart SVG included, with the Themes tab never rendered; 'Save Active Themes (.yaml)' matches the bundled codebook ({len(live_codebook_ids)} themes)")
+
+            # Editing theme selection after a run marks the page dirty but keeps the cached
+            # results downloadable. The bundle's codebook must still describe the run it ships
+            # with, so it is built from the rules pinned at run time, not from live settings.
+            orig_selection = page.evaluate("""() => ({
+                core: [...window.__ATLAS_API__.state.selectedCore],
+                addon: [...window.__ATLAS_API__.state.selectedAddon],
+            })""")
+            page.evaluate("""() => {
+                const s = window.__ATLAS_API__.state;
+                s.selectedCore = new Set([...s.selectedCore].slice(0, 1));
+                s.selectedAddon = new Set();
+                window.__ATLAS_API__.renderAll();
+            }""")
+            with page.expect_download() as dl_zip_resel:
+                page.locator("#btn-dl-zip").click()
+            resel_out = tmp / "atlas_results_bundle_reselected.zip"
+            dl_zip_resel.value.save_as(str(resel_out))
+            with zipfile.ZipFile(resel_out) as zf_resel:
+                resel_manifest = json.loads(zf_resel.read("provenance_manifest.json").decode("utf-8"))
+                resel_codebook = yaml.safe_load(zf_resel.read("atlas_active_codebook.yaml").decode("utf-8"))
+            run_ids = {d["domain_id"] for d in resel_manifest["domains"]}
+            codebook_ids = {d["id"] for d in resel_codebook["domains"]}
+            assert codebook_ids == run_ids, (
+                f"Bundled codebook does not describe the bundled run: only-in-codebook={sorted(codebook_ids - run_ids)}, "
+                f"only-in-run={sorted(run_ids - codebook_ids)}"
+            )
+            assert {d["name"] for d in resel_codebook["domains"]} == {d["domain_name"] for d in resel_manifest["domains"]}
+            live_core = page.evaluate("() => [...window.__ATLAS_API__.state.selectedCore]")
+            assert len(live_core) == 1 and len(run_ids) > 1, (
+                f"Test did not actually diverge live settings ({len(live_core)} themes) from the run ({len(run_ids)} themes)"
+            )
+            page.evaluate("""(sel) => {
+                const s = window.__ATLAS_API__.state;
+                s.selectedCore = new Set(sel.core);
+                s.selectedAddon = new Set(sel.addon);
+                window.__ATLAS_API__.renderAll();
+            }""", orig_selection)
+            print(f"[ok] Theme selection narrowed to {len(live_core)} after the run, yet the bundled codebook still lists all {len(codebook_ids)} themes the bundled report and frequencies contain")
+
+            # Changing an analysis setting after a download retires the previous export link,
+            # so it can never save a report from the state the analyst already moved on from.
+            page.locator("#chk-spelling").check()
+            assert page.locator(".ed-dl-fallback a").count() == 0, "Stale export link survived a settings change"
+            assert not page.locator(".ed-dl-fallback").first.is_visible(), "Stale export fallback still visible after a settings change"
+            page.locator("#chk-spelling").uncheck()
+            print("[ok] Download fallback retires as soon as analysis settings change")
 
             # -----------------------------------------------------------------
             # Test 2: Vertically Merged Continuation-Cell Structural-Row Guards
             # -----------------------------------------------------------------
+            # Downloading, then swapping the input files, must retire the previous export link.
+            page.locator('[data-subtab="summary"]').click()
+            _download_results_bundle(page, "#btn-dl-zip", tmp / "pre_upload_bundle.zip")
+            assert page.locator(".ed-dl-fallback a").count() == 1, "Expected a fallback link before the input change"
             page.locator("#file-input").set_input_files(str(merged_docx))
+            page.locator(".ed-chip", has_text="merged_guards.docx").wait_for(timeout=15000)
+            assert page.locator(".ed-dl-fallback a").count() == 0, "Stale export link survived a file upload"
+            print("[ok] Download fallback retires when the input files change")
             page.locator("#chk-obs").check()
             page.locator("#btn-run").click()
             py_parser = UniversalTranscriptParser(include_evidence_types=("key_point_paraphrase", "notable_quote_verbatim", "observation"))
@@ -309,21 +504,17 @@ def run_parity_suite() -> None:
             assert sorted(t["matched_span"].lower() for t in br_ex["typo_matches"]) == ["chldcare", "educacoin", "gorceries"]
             assert sorted(py_ex["typo_matches_df"]["matched_span"].str.lower().tolist()) == ["chldcare", "educacoin", "gorceries"]
             assert br_ex["quotes"][0].get("respondent_id") == "R01"
-            assert page.locator("#btn-dl-csv").inner_text().strip() == "Download Verbatim Entries (.csv)"
-            with page.expect_download() as dl_csv_ex:
-                page.locator("#btn-dl-csv").click()
-            csv_ex_out = tmp / "verbatim_entries.csv"
-            dl_csv_ex.value.save_as(str(csv_ex_out))
-            with open(csv_ex_out, encoding="utf-8-sig", newline="") as fh:
-                ex_rows = list(csv.DictReader(fh))
+            # The tab's own CSV spec ("Download Verbatim Entries (.csv)") has no separate
+            # button any more; it ships inside the bundle under its spec filename.
+            assert page.locator("#btn-dl-csv").count() == 0, "Tab 1 must not offer a standalone CSV button"
+            ex_bundle = _download_results_bundle(page, "#btn-dl-zip", tmp / "excel_bundle.zip")
+            ex_rows = list(csv.DictReader(io.StringIO(_bundle_member(ex_bundle, "verbatim_entries_inventory.csv").decode("utf-8-sig"))))
             assert len(ex_rows) == 3 and all(r["evidence_type"] == "verbatim_turn" for r in ex_rows), ex_rows
-            print("[ok] 100% Python-vs-Browser parity on multi-sheet Excel + DL=1 spelling tolerance + 'Download Verbatim Entries (.csv)' exact label/row parity")
+            print("[ok] 100% Python-vs-Browser parity on multi-sheet Excel + DL=1 spelling tolerance + bundle member 'verbatim_entries_inventory.csv' row parity")
 
             # Verify exported .xlsx preserves Respondent ID under per_row
-            with page.expect_download() as dl_ex_xlsx:
-                page.locator("#btn-dl-xlsx").click()
             ex_xlsx_out = tmp / "ex_per_row.xlsx"
-            dl_ex_xlsx.value.save_as(str(ex_xlsx_out))
+            ex_xlsx_out.write_bytes(_bundle_member(ex_bundle, "atlas_theme_frequencies.xlsx"))
             wb_ex = openpyxl.load_workbook(str(ex_xlsx_out))
             ev_sheet = wb_ex["Verbatim Quotes"]
             hdrs = [ev_sheet.cell(1, c).value for c in range(1, ev_sheet.max_column + 1)]
@@ -448,19 +639,16 @@ def run_parity_suite() -> None:
 
             # 5c. Printable Word summary discloses preview caps while Excel keeps all 220 rows
             page.locator('[data-subtab="summary"]').click()
-            with page.expect_download() as dl_lg_docx:
-                page.locator("#btn-dl-docx").click()
+            lg_bundle = _download_results_bundle(page, "#btn-dl-zip", tmp / "large_bundle.zip")
             lg_docx = tmp / "large_summary.docx"
-            dl_lg_docx.value.save_as(str(lg_docx))
+            lg_docx.write_bytes(_bundle_member(lg_bundle, "atlas_summary_report.docx"))
             lg_doc = docx.Document(str(lg_docx))
             lg_txt = "\n".join(p.text for p in lg_doc.paragraphs)
             assert "Showing the first 25 of 220 matches" in lg_txt
             assert "Showing the first 50 of 220 flagged matches" in lg_txt
 
-            with page.expect_download() as dl_lg_xlsx:
-                page.locator("#btn-dl-xlsx").click()
             lg_xlsx = tmp / "large_freq.xlsx"
-            dl_lg_xlsx.value.save_as(str(lg_xlsx))
+            lg_xlsx.write_bytes(_bundle_member(lg_bundle, "atlas_theme_frequencies.xlsx"))
             lg_wb = openpyxl.load_workbook(str(lg_xlsx))
             assert lg_wb["Verbatim Quotes"].max_row == 221, f"Expected 1 header + 220 rows in Excel, got {lg_wb['Verbatim Quotes'].max_row}"
             print("[ok] Large-corpus exports verified: printable Word discloses preview cap; Excel exports all 220 rows")
@@ -470,9 +658,7 @@ def run_parity_suite() -> None:
             #         collision-free labels after normalization, chart >= 11pt)
             # -----------------------------------------------------------------
             # 6a. Verify embedded chart PNG in Word report is 1360px wide with un-squashed aspect ratio (32px = 11.01pt >= 10.5pt)
-            import io
             import re as _re
-            import zipfile
             from PIL import Image
             with zipfile.ZipFile(lg_docx) as zf:
                 chart_bytes = zf.read("word/media/chart1.png")
@@ -510,6 +696,36 @@ def run_parity_suite() -> None:
             page.locator("#btn-reset-edits").click()
             assert page.locator('[data-kpi="matches"]').inner_text().strip() == "220", "Reset did not restore base themes!"
             print("[ok] Ordinary Run Analysis preserves Spot-Check exclusions; Reset in-app edits restores cleanly")
+
+            # 6d. A run that is replaced while the archive is being built must never be saved
+            # half-stale: the bundle is withheld and the analyst is told to re-run. Simulated by
+            # clearing the active run from inside the first awaited builder.
+            page.locator('[data-subtab="summary"]').click()
+            page.locator("#btn-dl-zip").wait_for(timeout=5000)
+            assert page.evaluate("() => typeof window.buildSummaryReportDocx") == "function", (
+                "Cannot arm the mid-build consistency probe: report builder is not a global"
+            )
+            page.evaluate("""() => {
+                window.__origDocx = window.buildSummaryReportDocx;
+                window.buildSummaryReportDocx = async (...args) => {
+                    const blob = await window.__origDocx(...args);
+                    window.__ATLAS_API__.state.results = null;  // a new run/clear lands mid-build
+                    return blob;
+                };
+            }""")
+            page.locator("#btn-dl-zip").click()
+            page.wait_for_function(
+                "() => /Analysis changed while the results bundle/.test(document.body.innerText)",
+                timeout=30000,
+            )
+            last_dl = page.evaluate("() => window.__ATLAS_API__.state.lastDownload")
+            assert not (last_dl and last_dl.get("filename") == "atlas_results_bundle.zip"), (
+                "Stale bundle was saved despite the run changing mid-build"
+            )
+            assert page.locator("#btn-dl-zip").count() == 0, (
+                "Download bar still offers the bundle after the active run was cleared"
+            )
+            print("[ok] A run replaced mid-build withholds the results bundle and surfaces 'Analysis changed while the results bundle was being generated.'")
 
             browser.close()
 

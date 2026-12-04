@@ -3,6 +3,8 @@
 
 **Python 3.10+ · MIT License · local processing · SHA-256 source provenance**
 
+**Companion article:** [From Spoken Words to Countable Data: Meet ATLAS](https://tooearlytosay.com/research/methodology/from-spoken-words-to-countable-data-meet-atlas/) on [Too Early To Say](https://tooearlytosay.com).
+
 ---
 
 ## Overview
@@ -19,83 +21,139 @@ recordings exported as text, and open-ended survey tables into counts that can b
 * **Export** an `.xlsx` parameter matrix whose prevalence cells carry an `ATLAS VERIFICATION AUDIT STAMP`
   comment, a `provenance_manifest.json`, and a verbatim quote inventory, then re-verify the workbook
   against the manifest (`AtlasEngine.verify_workbook_integrity`).
-* **Optional Local-AI Edition (`local_ai` branch):** Opt-in **AI Helper (On This Computer)** tab that sends
-  its HTTP calls to Ollama on loopback `127.0.0.1:11434` by default, rejects cloud-backed Ollama model
-  metadata, and sets `OLLAMA_NO_CLOUD=1` for its own launcher session. ATLAS cannot inspect or alter the
-  environment of an Ollama daemon that is already running (see
-  [Privacy and network use](#privacy-and-network-use) and the
-  [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md)). It adds plain-English themes + configurable
-  framing, shared vs. minority views, cross-group/over-time comparisons, participant-reported cause-and-effect
-  pathways, sentence-number verbatim grounding (`[S1]..[Sk]`), Cohen's kappa calibration, and audited Excel/Word
-  exports. See [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md).
 
-Parsing, coding, discovery and export in the deterministic workflow all run on the local machine, and that
-code makes no network requests. The optional Local-AI helper is separate: it makes HTTP requests to its
-configured Ollama endpoint (loopback `127.0.0.1:11434` by default); see
-[Privacy and network use](#privacy-and-network-use) for the routing and observation limits that apply to it.
+### Two editions
+
+The `local_ai` branch (this one) keeps the deterministic workbench and adds an opt-in
+**AI Helper (On This Computer)** tab. The helper talks to a free AI program on your own computer through
+[Ollama](https://ollama.com/), at `127.0.0.1:11434` by default, and offers four general-purpose analyses
+across interviews, focus groups, open-ended surveys, public comments and program evaluations:
+
+1. **Plain-English themes and framing.** Describe each theme in a plain-English sentence. Choose how ATLAS
+   sorts what people said: **Stance** (supportive, critical, mixed, neutral), **Barriers vs. Facilitators**,
+   **Change Over Time** (improved, worsened, unchanged, no comparison), **Experience Direction** (positive,
+   negative, mixed, neutral), or **Your Own Labels**.
+2. **Shared views and different views.** See what most speakers agreed on, plus minority or opposing views
+   with exact quotes. When fewer than four distinct speakers or groups stated a position, ATLAS labels the
+   set as small and reports counts of distinct positions. For public comments, ATLAS can count exact
+   form-letter repeats once and report distinct and submitted totals.
+3. **Group and period comparisons.** Compare theme coverage and sorting breakdowns across sites, roles,
+   regions, or baseline and follow-up, using spreadsheet columns or file labels. Python computes every
+   count; the AI supplies labels and text.
+4. **Participant-reported pathways.** Pull out cause-and-effect links participants stated in their own words
+   ("because", "led to", "prevented", "as a result"). Every link carries the label **participant-reported**.
+
+Every AI quote is grounded by sentence number. ATLAS numbers each sentence (`[S1]..[Sk]`) before the model
+reads it, then copies the exact characters from your file. A claim with a wrong sentence number, a
+facilitator prompt, or missing evidence moves to **Quote Check (Held-Back Items)**, outside the report. A
+hidden safety test checks that the local model ignores fake instructions inside untrusted text. Each AI
+suggestion starts as **Unreviewed**; you enter reviewer initials and mark **Keep** or **Remove** beside
+its exact quote with a UTC timestamp, and only kept items enter the Front Half of the Word report.
+**Word List vs. AI & Check** computes Cohen's kappa against a small hand-coded CSV, with per-label
+precision, recall, F1 and a disagreement table. Exports cover a Word report, an 8-tab Excel workbook,
+and an audit manifest.
+
+The `non_ai` branch provides the zero-install Browser Edition without Ollama. Setup and workflow details
+for the helper live in the [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md).
+
+### Evidence boundary
 
 > **About the numbers in this repository.** Every count, quote and figure in this README and in the
 > deterministic guides comes from the built-in `SOFTWARE_TEST` fixtures in `data/samples/`. They
 > demonstrate software mechanics only and are not empirical research findings. Authentic public-corpus
-> evaluation metrics (CFPB, n = 225, and California DHCS, n = 32) and their statistical and measurement
-> limits are reported under their own heading and labeled as public-corpus in the
-> [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md). That guide also states where those figures come
-> from and how to reproduce them; they are recorded from a qualification run and the result files are not
-> bundled in this repository.
+> results (CFPB, n = 225, and California DHCS, n = 32) and their statistical and measurement limits are
+> reported in the [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md). Those figures come from recorded
+> qualification runs of `scripts/run_local_ai_qualification.py`; the result files and the external
+> corpora are not bundled in this repository.
 
 ![Flow diagram of the ATLAS pipeline from transcript and table inputs through UniversalTranscriptParser, then atlas_discover topic discovery alongside AtlasEngine codebook matching, to exports checked by verify_workbook_integrity](docs/figures/atlas_pipeline_architecture.png)
 
 ---
 
-## Quickstart
+## Ways to Run ATLAS
 
-### Zero-Install Browser Edition (recommended for non-technical users)
-Launch the live workbench at **[https://dphdame.github.io/atlas/](https://dphdame.github.io/atlas/)** (or open `standalone/ATLAS_Workbench.html` / `standalone/ATLAS_Workbench.aspx` offline in Microsoft Edge or Google Chrome). Everything runs 100% locally in browser memory, so uploaded files stay inside the browser tab with zero uploads to GitHub or any server, with zero Python install and zero external network calls, matching the Python engine's rules, merged-cell guards, spelling check, and SHA-256 provenance digests.
-
-### Option A: desktop launcher
-1. **macOS / Linux:** double-click `run.command` (or run `./run.command`).
-2. **Windows:** double-click `run.bat`.
+### Local-AI Desktop App (this edition)
+1. Install [Ollama](https://ollama.com/) and pull a local model once:
+   ```bash
+   ollama pull qwen2.5:14b
+   ```
+   On a computer with 16 GB RAM, `qwen2.5:7b` is a lighter alternative.
+2. **macOS / Linux:** double-click `run_local_ai.command` (or run `./run_local_ai.command`).
+3. **Windows:** double-click `run_local_ai.bat`.
 
 The launcher finds Python 3.10+, creates `.venv`, installs `requirements.txt` when the environment is
-missing or the requirements changed (tracked by `.venv/.atlas_deps.sha256`), checks the core imports and
-opens the workbench at `http://localhost:8501`.
+missing or the requirements changed (tracked by `.venv/.atlas_deps.sha256`), checks the core imports,
+sets `OLLAMA_NO_CLOUD=1` and `OLLAMA_HOST=127.0.0.1:11434` for its own session, binds the workbench to
+`localhost`, and opens it at `http://localhost:8501`. `./run_local_ai.command --check-only` provisions
+and verifies the environment, reports whether Ollama is installed, and exits 0.
 
-`./run.command --check-only` (or `run.bat --check-only`, or `ATLAS_NO_LAUNCH=1`) provisions and verifies
-the environment, then exits 0 without launching the app.
-
-### Option B: command line
-```bash
-git clone https://github.com/dphdame/atlas.git
-cd atlas
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/streamlit run app.py --server.address=localhost --browser.gatherUsageStats=false
-```
-
-Installing dependencies needs a network connection; analysis does not.
+### Browser Edition (zero install, non-AI work)
+Open `standalone/ATLAS_Workbench.html` (or `standalone/ATLAS_Workbench.aspx`) offline in Microsoft Edge
+or Google Chrome, or use the hosted copy at **[https://dphdame.github.io/atlas/](https://dphdame.github.io/atlas/)**.
+Everything runs in browser memory, so uploaded files stay inside the tab, with zero Python install and
+zero external network calls. This edition matches the Python engine's word-list rules, merged-cell guards,
+spelling check, and SHA-256 provenance digests. The AI Helper tab belongs to the desktop app in this branch.
 
 ---
 
-## The workbench (`app.py`)
+## How Analysis Works
+
+**Inputs.** Load `.docx`, `.vtt`, `.srt`, `.txt`, `.md` transcripts or `.csv` / `.xlsx` response tables.
+For a workbook with several sheets, use **Choose Excel tab**. ATLAS detects the **Open-ended question
+column to code** (skipping `id` and `*_id` columns), reports `X written answers scanned (Y rows left this
+question blank)`, and offers a choice for repeated Respondent IDs (`per_row` or `combine`).
+
+**Group Mode.** Set **Data Type** to **Group / summarized notes** when each file is one group
+(`1 file = 1 group`). This is auto-selected for 3-column focus-group notes. Group Mode reports **Focus
+Groups** in place of **Analytical Units**, adds the **Group × Theme Grid**, and holds back participant
+prevalence percentages and Binomial intervals. **Individual transcripts / survey responses** counts each
+respondent as one analytical unit.
+
+**Core Evaluation Themes.** Ten pre-checked GBI and social-policy outcome themes from
+`config/gbi_focus_group_starter.yaml`.
+
+**Optional Add-On Themes.** Five non-overlapping program delivery and policy-friction themes from
+`config/optional_delivery_addons.yaml`. You can also upload a custom `.yaml` (Replace or Combine) and
+save the active theme set.
+
+**Run Analysis.** One click runs coding, discovery, report generation and export checks. Sidebar edits
+are held until you click it.
+
+**Quotable Verbatim Only.** A checkbox on **Coded Evidence** that limits the quote list to exact
+verbatim text.
+
+**Spot-Check Matches.** Flags partial-word matches, spelling-tolerance rescues, nearby negations and
+short unfenced stems; flagged matches stay counted until excluded. Exports `atlas_spot_check_report.csv`
+and offers **Exclude Selected Words from Theme** and **Switch Theme to Exact Whole-Word Matching**.
+
+**Discover Unlisted Themes.** Offline **TF-IDF + NMF** (default) or **LDA**, with coverage badges, a
+**Most representative example** per topic, and **Add Theme to Active Themes**.
+
+**Exports.** Analyst downloads include `atlas_summary_report.docx`, `actuarial_parameter_matrix.xlsx`,
+`verbatim_quotes_inventory.csv` and `coded_evidence_inventory.csv` for structured notes. Audit files
+include `provenance_manifest.json`, `atlas_active_codebook.yaml`, an optional
+`atlas_typo_matches_inventory.csv`, and SHA-256 digests. In Individual Mode the report gives per-theme
+units reporting, N, prevalence, `p`, Binomial SE = √(p(1 − p)/N), and a normal-approximation 95%
+confidence interval chart.
+
+**AI Helper (On This Computer).** Run Analysis on your files first, then open this tab. Click **Check
+AI Helper on This Computer** to list local models. Pick a plain-English starter library from
+`config/local_ai_starters/` (Program & Service Evaluation, Implementation Barriers & Facilitators,
+Public Comments & Feedback, or User & Stakeholder Interviews), or keep your uploaded `.yaml`. Choose a
+sorting preset, tick the analyses you want, label each file's group and time period, and click
+**Run AI Helper Analysis**. Results appear under **Themes & Framing**, **Shared & Different Views**,
+**Compare Groups / Periods**, **What Led to What**, **Word List vs. AI & Check**, and
+**Quote Check & Downloads**.
 
 ![SOFTWARE_TEST walkthrough of the ATLAS workbench showing the sidebar corpus and codebook selectors, four Tab 1 KPI cards for the survey sample, the prevalence, quote and topic panels, and the Tab 2 export files](docs/figures/atlas_dashboard_ui_walkthrough.png)
 
-**Sidebar**
-* **1. Input Data:** **Upload Custom Files** (default) or the built-in multi-group focus-group notes sample (`.docx`). For uploaded `.csv` / `.xlsx` tables, ATLAS exposes a **Choose Excel tab** selector for multi-sheet workbooks, auto-detects the **Open-ended question column to code** (skipping `id` and `*_id` columns), reports exact **`X written answers scanned (Y rows left this question blank)`**, and offers a choice for repeated Respondent IDs (`per_row` preserving `respondent_id` vs. `combine`). Optional facilitator names and prompt regexes sit inside a collapsed **Advanced transcript filters (optional)** expander and stay hidden when every uploaded file is a 3-column focus-group notes `.docx` in Group Mode.
-* **Data Type & Spelling Tolerance:** **Individual transcripts / survey responses** or **Group / summarized notes** (`1 file = 1 group`, auto-selected for 3-column focus-group notes, with optional **Include Note-Taker Observations** unchecked by default), plus opt-in **Allow minor spelling typos (useful for open-ended surveys)** (bounded Damerau-Levenshtein distance 1 on 5+ character single-word roots, off by default).
-* **2. Themes to Code:** Three collapsible drawers—**Core Evaluation Themes** (10 pre-checked GBI/social-policy outcome themes from `config/gbi_focus_group_starter.yaml`), **Optional Add-On Themes** (5 non-overlapping program delivery & policy friction themes from `config/optional_delivery_addons.yaml`), and **Upload Custom Themes (.yaml)** (Replace or Combine)—plus **Save active themes (.yaml)** whenever customized.
-* **Run Analysis:** click once after selecting files and themes to run coding, discovery, report generation, and export checks (sidebar edits are held until you click **Run Analysis**).
-* **Reference Guides:** formatted Word (`.docx`) downloads in the sidebar plus an in-app formatted reader in the **Reference Guides** tab.
-
-**Themes & Quotes**
-* **Reconciled KPI cards** adapt to **Data Type**: in **Group Mode**, **Focus Groups**, **Themes Found**, **Notes Entries Scanned** (or **Entries Scanned** with `M matched · U none`), and **Theme Matches**; in **Individual Mode**, **Analytical Units**, **Themes Found**, **Written Answers Scanned** / **Turns Scanned**, and **Theme Matches**.
-* **Theme Summary:** in Group Mode, leads with a uniform **Group × Theme Grid** (`✓` / `—`, rightmost `Groups` column `g/G`, toggle for `Notes entries per group`, optional `Hide 0-match themes`), followed by a labeled **Notes Volume** horizontal bar chart, a reconciled **Theme Summary Table** (`Verbatim Quotes + Paraphrased Key Points (+ Observations) = Theme Matches`), a direct 3-button **Download Results** bar (**Download Full Report (.docx)**, **Download Theme Frequencies (.xlsx)**, **Download Direct Quotes (.csv)**), and collapsed **Excluded Questions & Session Headers** and **Note-Taker Themes Summary** drawers.
-* **Coded Evidence:** search and filter matches by theme, speaker, group, or question with highlighted spans, source provenance, evidence-type badges, and a **Quotable Verbatim Only** checkbox that limits the quote list to exact verbatim text.
-* **Discover Unlisted Themes:** offline **TF-IDF + NMF** (default) or **LDA** (inside collapsed **Method settings**), index-safe coverage badges (`Mostly Uncoded by Active Themes`, `Partially Uncoded`, `Mostly Covered by Active Themes`), **Most representative example**, collapsed per-cluster entry tables, and one-click **Add Theme to Active Themes** (exact whole-word matching by default).
-* **Spot-Check Matches:** flags partial-word matches, spelling-tolerance rescues, nearby negations, and short unfenced stems (noting that all flagged matches remain counted until excluded), exports `atlas_spot_check_report.csv`, and offers one-click **Exclude Selected Words from Theme** or **Switch Theme to Exact Whole-Word Matching**.
-
-**Exports & Audit Files**
-* Organized into **Analyst Downloads** (`atlas_summary_report.docx`, `actuarial_parameter_matrix.xlsx`, `verbatim_quotes_inventory.csv`, and `coded_evidence_inventory.csv` for structured notes) and **Audit & Reproducibility Files** (live workbook integrity check, `provenance_manifest.json`, `atlas_active_codebook.yaml`, optional `atlas_typo_matches_inventory.csv`, and SHA-256 digests).
-* In **Individual Mode** (ordinary transcripts and surveys), reports per-theme units reporting, N, prevalence, `p`, Binomial SE = √(p(1 − p)/N), and a normal-approximation 95% confidence interval chart; in **Group Mode** (and structured focus-group notes), hides Binomial intervals behind a statistical guardrail.
+AI Helper downloads:
+* `atlas_local_ai_summary_report.docx` — plain-English Front Half plus an AI Use Disclosure appendix.
+* `actuarial_parameter_matrix.xlsx` — the legacy word-list tabs plus 8 `AI_*` sheets:
+  `AI_Topics_Framing`, `AI_Uncoded_Rescue`, `AI_Shared_Different_Views`, `AI_Group_Time_Comparison`,
+  `AI_Reported_Pathways`, `AI_Calibration_and_Diff`, `AI_Quarantined_Claims`, `AI_Evidence_Spans`.
+* `provenance_manifest.json` — SHA-256 fingerprints of your source files, model, prompt and every
+  Excel sheet.
 
 ### SOFTWARE_TEST walkthrough: survey sample × `pfl_case_study_codebook.yaml`
 
@@ -115,24 +173,24 @@ skipped, so N = 6 analytical units and 6 participant turns.
 
 ---
 
-## How coding works
+## How Coding Works
 
 * **Roots.** Each domain lists root terms (`roots_en`, `roots_es`, or `keywords`). A root matches
   case-insensitively at the start of a word, so `childcare` also matches `childcares`.
 * **Accent-insensitive matching with exact spans.** Text and terms are folded by removing Unicode
   combining marks after per-character NFD decomposition, so NFC `é` and NFD `e` + U+0301 both match `e`.
-  Characters without a canonical decomposition (`ﬁ`, `ß`) are kept as they are. Each match is mapped back
-  to `match_char_start` / `match_char_end` in the original, unmodified turn text.
-* **Context fences.** With `context_fences` set, a root counts only if a fence term occurs in the same
-  turn; with `context_window: N` as well, the fence must be within N tokens of the root. A
+  Characters without a canonical decomposition (`ﬁ`, `ß`) keep their form. Each match maps back to
+  `match_char_start` / `match_char_end` in the original, unmodified turn text.
+* **Context fences.** With `context_fences` set, a root counts when a fence term occurs in the same
+  turn; with `context_window: N` as well, the fence must sit within N tokens of the root. A
   `context_window` without fences has no effect.
 * **Exclusion fences.** With `exclude_fences` and no `exclude_window`, any exclusion term in a turn
   vetoes the domain for that turn; with `exclude_window: N`, only roots within N tokens of an exclusion
   term are vetoed.
-* **Facilitators.** Facilitator turns are excluded from coding. They are named speakers given in
+* **Facilitators.** Facilitator turns stay outside coding. They are named speakers given in
   `facilitator_names`, or, when none are given, a named speaker who asked more than half of at least
-  three questions in a transcript. Speakerless lines matching an `interviewer_prompt_patterns` regex are
-  also excluded.
+  three questions in a transcript. Speakerless lines matching an `interviewer_prompt_patterns` regex
+  are excluded too.
 
 ![SOFTWARE_TEST context-fence diagram listing PFL_GAP roots and fence words, then two survey rows where a matched root counts only when a fence word appears in the same turn](docs/figures/atlas_codebook_context_fence.png)
 
@@ -150,71 +208,50 @@ Each quote row carries `source_id`, `unit_id`, `line_number`, `speaker`, `timest
 prevalence cell in the exported workbook carries an audit-stamp comment with a digest computed from the
 domain's counts and every source file's SHA-256. `verify_workbook_integrity` recomputes prevalence,
 digests and statements from the manifest and checks every cell of the frequency sheet against them, so
-an edited count, comment or statement is reported. It does not re-verify the quote sheet or re-hash the
-source files; compare `source_sha256` with the files on disk for that.
+an edited count, comment or statement is reported. The check covers the frequency sheet; compare
+`source_sha256` with the files on disk to check the source files.
 
 ![Four-step SOFTWARE_TEST audit bridge diagram tracing a highlighted verbatim survey quote with file SHA-256 to its coded frequency row, Excel cell audit-stamp comment, and verify_workbook_integrity PASS check](docs/figures/atlas_audit_bridge.png)
 
 ---
 
-## Privacy and network use
+## Privacy and Network Behavior
 
-* **What ATLAS controls.** `app.py`, `atlas_engine.py`, `atlas_discover.py` and
+* **Deterministic workflow.** Parsing, coding, discovery and export run on your machine, and the
+  deterministic workflow makes zero network calls. `app.py`, `atlas_engine.py`, `atlas_discover.py` and
   `universal_transcript_parser.py` import none of `subprocess`, `urllib`, `requests`, `httpx` or
-  `aiohttp` (enforced by `scripts/anti_shortcut_gate.py`). The app reads only the selected or uploaded
-  files plus `config/`, `data/samples/` and `docs/` inside the ATLAS folder, and renders no remote images,
-  fonts or scripts. `scripts/smoke_test.py` runs the unit tests, pipeline and app checks under an offline
-  guard that blocks and logs any socket use; a logged call fails the run.
-* **What Streamlit does.** The workbench is a local Streamlit web server. Both desktop launchers
-  (`run.command` and `run.bat`) start it with `--server.address=localhost` and
-  `--browser.gatherUsageStats=false`, so Streamlit binds to your machine's loopback interface
-  (unreachable from other devices on a shared Wi-Fi or office network) and keeps usage statistics off.
-  The offline guard is a test harness and is not active during a normal launch.
-* **What ATLAS cannot control.** Operating-system services, backup or sync software, and the browser
-  itself are outside ATLAS; keep sensitive transcripts in folders that are not synced to cloud storage.
-* **Local-AI Edition routing and observation limits.**
-  * *What ATLAS enforces:* `atlas_llm_client.py` allows only loopback `127.0.0.1`, `localhost` and `::1`
-    by default (an RFC1918/ULA internal host only when `ATLAS_ALLOW_INTERNAL_ENDPOINT=1` is set), pins the resolved IPs, bypasses proxies, refuses redirects, rejects cloud-backed model metadata
-    on `/api/tags` and `/api/show`, and checks model digest stability.
-    `run_local_ai.command` and `run_local_ai.bat` set `OLLAMA_NO_CLOUD=1` and
-    `OLLAMA_HOST=127.0.0.1:11434` for their own session and bind Streamlit to localhost.
-  * *What remains outside ATLAS's control:* setting `OLLAMA_NO_CLOUD=1` in the launcher does not inspect
-    or change the environment of an Ollama daemon that is already running. To enforce it inside Ollama
-    itself, restart Ollama with
-    `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve` on macOS/Linux, or set both as system
-    environment variables and restart Ollama on Windows.
-  * *Observation boundary:* live test suites recorded 0 observed established non-loopback connections
-    across 7,486 continuous 1-second `lsof` process-socket polls and 0 external browser requests, but
-    1-second polling cannot prove the absence of a sub-second transient connection between samples.
+  `aiohttp` (checked by `scripts/anti_shortcut_gate.py`). The app reads only the selected or uploaded
+  files plus `config/`, `data/samples/` and `docs/` inside the ATLAS folder, and renders no remote
+  images, fonts or scripts. `scripts/smoke_test.py` runs the unit tests, pipeline and app checks under
+  an offline guard that blocks and logs any socket use; a logged call fails the run.
+* **Streamlit.** The workbench is a local Streamlit web server. `run_local_ai.command` and
+  `run_local_ai.bat` start it with `--server.address=localhost` and
+  `--browser.gatherUsageStats=false`, so it binds to your machine's loopback interface (unreachable
+  from other devices on a shared Wi-Fi or office network) and keeps usage statistics off. The offline
+  guard is a test harness and stays inactive during a normal launch.
+* **Local-AI client routing.** `atlas_llm_client.py` allows loopback `127.0.0.1`, `localhost` and `::1`
+  by default, and an RFC1918/ULA internal host when `ATLAS_ALLOW_INTERNAL_ENDPOINT=1` is set. It pins the
+  resolved IPs, bypasses proxies, refuses redirects, rejects cloud-backed model metadata on
+  `/api/tags` and `/api/show`, and checks model digest stability.
+* **Launcher session.** `run_local_ai.command` and `run_local_ai.bat` set `OLLAMA_NO_CLOUD=1` and
+  `OLLAMA_HOST=127.0.0.1:11434` for their own session and bind Streamlit to `localhost`. ATLAS cannot
+  inspect or change an already-running Ollama daemon's environment. To enforce `OLLAMA_NO_CLOUD=1`
+  inside Ollama itself, restart it with
+  `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve` on macOS/Linux, or set both as system
+  environment variables and restart Ollama on Windows.
+* **Observation boundary.** Live test suites recorded 0 observed established non-loopback connections
+  across 7,486 continuous 1-second `lsof` polls and 0 external browser requests. 1-second polling
+  cannot prove the absence of a sub-second transient connection between samples.
+* **Outside ATLAS.** Operating-system services, backup or sync software, and the browser itself are
+  outside ATLAS; keep sensitive transcripts in folders that are not synced to cloud storage.
 
 ---
 
-## Python API
+## Guides
 
-```python
-from atlas_engine import AtlasEngine
-from atlas_discover import discover_topics
-
-engine = AtlasEngine("config/pfl_case_study_codebook.yaml")
-results = engine.process_corpus(
-    ["data/samples/software_test_survey.csv"],
-    root_dir=".",
-    tabular_options={"text_col": "response", "id_col": "respondent_id", "speaker_col": "role"},
-)
-results["frequencies_df"]          # one row per domain
-results["quotes_df"]               # one row per matched participant turn and domain
-topics = discover_topics(results["tagged_turns_df"].to_dict("records"), n_topics=3)["topics"]
-engine.export_results(results, "outputs/")   # CSV, Parquet, .xlsx and provenance_manifest.json
-ok, problems = AtlasEngine.verify_workbook_integrity(
-    "outputs/actuarial_parameter_matrix.xlsx", "outputs/provenance_manifest.json")
-```
-
----
-
-## Documentation
-
-* [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md): plain-English setup and workflow for the
-  optional on-computer AI helper (4 features, quote protection, calibration, and audited exports).
+* [ATLAS Local-AI Guide](docs/ATLAS_Local_AI_Guide.md): setup and workflow for the optional
+  on-computer AI helper, covering the four analyses, quote protection, calibration and audited exports,
+  with the public-corpus results and their limits.
 * [GBI Analyst Quick-Start Guide](docs/ATLAS_GBI_Analyst_Quick_Start.md): 1-page offline workflow
   for coding multi-group focus-group `.docx` notes in Group Mode.
 * [User Guide](docs/ATLAS_User_Guide.md): installing, loading data, reading every screen, exports.
@@ -229,8 +266,46 @@ these documents.
 
 ---
 
-## Testing
+<details>
+<summary>For Developers & Technical Reviewers (Command Line, Python API, & Test Suite)</summary>
 
+### Command line
+```bash
+git clone -b local_ai https://github.com/dphdame/atlas.git
+cd atlas
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/streamlit run app.py --server.address=localhost --browser.gatherUsageStats=false
+```
+
+For the AI Helper, start Ollama and pull the model once:
+
+```bash
+ollama pull qwen2.5:14b
+```
+
+Installing dependencies needs a network connection; analysis does not.
+
+### Python API
+```python
+from atlas_engine import AtlasEngine
+from atlas_discover import discover_topics
+
+engine = AtlasEngine("config/pfl_case_study_codebook.yaml")
+results = engine.process_corpus(
+    ["data/samples/software_test_survey.csv"],
+    root_dir=".",
+    tabular_options={"text_col": "response", "id_col": "respondent_id", "speaker_col": "role"},
+)
+results["frequencies_df"]          # one row per domain
+results["quotes_df"]               # one row per matched participant turn and domain
+topics = discover_topics(results["tagged_turns_df"].to_dict("records"), n_topics=3)["topics"]
+# Topic discovery uses TF-IDF + NMF by default; pass method="lda" for LDA.
+engine.export_results(results, "outputs/")   # CSV, Parquet, .xlsx and provenance_manifest.json
+ok, problems = AtlasEngine.verify_workbook_integrity(
+    "outputs/actuarial_parameter_matrix.xlsx", "outputs/provenance_manifest.json")
+```
+
+### Test suite
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python scripts/anti_shortcut_gate.py --repo . --slice 4
@@ -240,6 +315,8 @@ these documents.
 The smoke test copies the repository to a temporary folder and runs each stage there with the offline
 guard (`scripts/offline_guard/sitecustomize.py`, `ATLAS_OFFLINE_GUARD=1`), which blocks and logs any
 network call; a logged call fails the run.
+
+</details>
 
 ---
 
@@ -260,4 +337,6 @@ Distributed under the MIT License. See [LICENSE](LICENSE).
 
 ## Questions or Help Adapting ATLAS
 
-If you have questions or need help using or adapting ATLAS (deterministic or Local-AI edition) for your project, contact **Victoria Cholette** on GitHub ([@dphdame](https://github.com/dphdame)) or by email at [hello@tooearlytosay.com](mailto:hello@tooearlytosay.com).
+If you have questions or need help using or adapting ATLAS (Local-AI or deterministic edition) for your
+project, contact **Victoria Cholette** on GitHub ([@dphdame](https://github.com/dphdame)) or by email at
+[hello@tooearlytosay.com](mailto:hello@tooearlytosay.com).

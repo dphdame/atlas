@@ -4,13 +4,13 @@ Build the self-contained Zero-Install Browser Edition of ATLAS v1.2:
   - ATLAS_Workbench.html (double-click from synced OneDrive / desktop)
   - ATLAS_Workbench.aspx (identical copy for SharePoint Document Libraries)
 
-Reads authoritative starter theme YAML files and built-in SOFTWARE_TEST sample
-.docx fixtures directly from the ATLAS v1.2 repo so zero drift is possible.
+Reads authoritative starter theme YAML files directly from the ATLAS v1.2 repo
+so zero drift is possible. No sample documents are embedded: the page opens with
+zero built-in files and the analyst uploads everything explicitly.
 """
 
 from __future__ import annotations
 
-import base64
 import json
 import shutil
 import sys
@@ -40,20 +40,6 @@ def build() -> tuple[Path, Path]:
     core_themes = _load_normalized_yaml(ATLAS_REPO / "config" / "gbi_focus_group_starter.yaml")
     addon_themes = _load_normalized_yaml(ATLAS_REPO / "config" / "optional_delivery_addons.yaml")
 
-    sample_dir = ATLAS_REPO / "data" / "samples"
-    sample_names = [
-        "software_test_gbi_group_treatment.docx",
-        "software_test_gbi_group_control.docx",
-    ]
-    sample_files = []
-    for name in sample_names:
-        p = sample_dir / name
-        sample_files.append({
-            "name": name,
-            "source_id": f"data/samples/{name}",
-            "base64": base64.b64encode(p.read_bytes()).decode("ascii"),
-        })
-
     css = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
     parsers_js = (SRC_DIR / "parsers.js").read_text(encoding="utf-8")
     engine_js = (SRC_DIR / "engine.js").read_text(encoding="utf-8")
@@ -76,7 +62,6 @@ def build() -> tuple[Path, Path]:
   <script>
 const ATLAS_CORE_THEMES = {_embed_json(core_themes)};
 const ATLAS_ADDON_THEMES = {_embed_json(addon_themes)};
-const ATLAS_SAMPLE_FILES = {_embed_json(sample_files)};
 
 {parsers_js}
 
