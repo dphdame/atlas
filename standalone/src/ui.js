@@ -12,6 +12,11 @@ function escHtml(s) {
     .replace(/'/g, "&#39;");
 }
 
+// A blob URL must stay alive long enough for slow browsers (Safari, Edge) to finish
+// writing the saved file. 15s is deliberately generous; the visible fallback link
+// below the download bar points at the same URL for the same window.
+const DOWNLOAD_URL_TTL_MS = 15000;
+
 function triggerDownload(blobOrText, filename, mimeType) {
   const blob = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText], { type: mimeType || "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -20,11 +25,71 @@ function triggerDownload(blobOrText, filename, mimeType) {
   a.download = filename;
   document.body.appendChild(a);
   a.click();
-  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+  // Keep the URL alive for the fallback link, then release it.
+  setTimeout(() => {
+    if (a.parentNode) a.parentNode.removeChild(a);
+    URL.revokeObjectURL(url);
+    // Once the URL is gone the "Save" link would fail, so retire it in the same tick
+    // instead of leaving a dead "Download ready" link on screen.
+    if (APP_STATE.lastDownload && APP_STATE.lastDownload.url === url) {
+      APP_STATE.lastDownload = null;
+      refreshDownloadFallback();
+    }
+  }, DOWNLOAD_URL_TTL_MS);
+  // Record the last download so slow/blocked browsers still get a one-tap link.
+  // Any superseded URL is released by the 15s timer it was created with.
+  APP_STATE.lastDownload = { url, filename };
+  refreshDownloadFallback();
+}
+
+// Visible "Save <file>" link rendered under the download bar(s). Safari and Edge can
+// refuse an anchor click fired after an await inside an async handler, so the analyst
+// can always click this direct link instead. The anchor is built through the DOM so no
+// literal href ever sits in the shipped HTML.
+function downloadFallbackHtml() {
+  // Always rendered as an empty slot (hidden until used) so a download can fill it in
+  // place, without a full re-render that would drop focus from the clicked button.
+  return `<div class="ed-dl-fallback" role="status" style="margin-top:8px;font-size:13.5px;line-height:1.5;display:none;"></div>`;
+}
+
+function fillDownloadFallback(el) {
+  const dl = APP_STATE.lastDownload;
+  el.textContent = "";
+  if (!dl) { el.style.display = "none"; return; }
+  const link = document.createElement("a");
+  link.href = dl.url;
+  link.setAttribute("download", dl.filename);
+  link.style.fontWeight = "600";
+  link.textContent = `Save ${dl.filename}`;
+  const hint = document.createElement("span");
+  hint.className = "ed-hint";
+  hint.style.margin = "0";
+  hint.textContent = " (click if your browser did not save automatically)";
+  el.append("Download ready: ", link, hint);
+  el.style.display = "block";
+}
+
+function refreshDownloadFallback() {
+  document.querySelectorAll(".ed-dl-fallback").forEach(fillDownloadFallback);
+}
+
+// Reset Page releases the retained blob URL immediately instead of waiting 15s.
+// URL.revokeObjectURL is a no-op for an already-released or unknown URL.
+function clearDownloadFallback() {
+  const dl = APP_STATE.lastDownload;
+  if (dl && dl.url) URL.revokeObjectURL(dl.url);
+  APP_STATE.lastDownload = null;
+}
+
+// Files or settings changed since the last run, so any export offered by that run is
+// stale: retire its fallback link rather than let it save outdated results.
+function retireStaleDownload() {
+  if (APP_STATE.dirty) clearDownloadFallback();
 }
 
 const APP_STATE = {
   files: [], // [{ name, sourceId, bytes: Uint8Array, ext, isStructuredNotes, xlsxInfo?, csvInfo? }]
+  lastDownload: null, // { url, filename } — shown as a clickable fallback link under the download bar
   isFixture: false,
   groupMode: true,
   includeObservations: false,
@@ -90,6 +155,7 @@ let loadGeneration = 0;
 // Reset the whole workbench back to a first-load state (inputs, theme picks, results, view).
 function resetApp() {
   loadGeneration += 1;
+  clearDownloadFallback();
   APP_STATE.files = [];
   APP_STATE.isFixture = false;
   APP_STATE.groupMode = true;
@@ -255,25 +321,6 @@ async function loadFilesFromUser(fileList) {
   renderAll();
 }
 
-async function loadSampleFocusGroupNotes() {
-  const gen = loadGeneration;
-  APP_STATE.runError = null;
-  const loaded = [];
-  for (const s of ATLAS_SAMPLE_FILES) {
-    const bytes = base64ToUint8Array(s.base64);
-    loaded.push(await inspectFileRecord(s.name, bytes, s.source_id));
-    if (gen !== loadGeneration) return;
-  }
-  if (gen !== loadGeneration) return;
-  APP_STATE.files = loaded;
-  APP_STATE.isFixture = true;
-  APP_STATE.groupMode = true;
-  APP_STATE.includeObservations = false;
-  APP_STATE.tabularError = null;
-  APP_STATE.dirty = true;
-  renderAll();
-}
-
 function getEffectiveRules() {
   if (APP_STATE.sessionRulesOverride) return APP_STATE.sessionRulesOverride;
   const rules = [];
@@ -325,12 +372,14 @@ function buildGroupMatrix(results) {
 
 function executeAnalysis(preserveSessionOverride = false) {
   APP_STATE.runError = null;
+  // A fresh run replaces the export snapshot, so the previous download link no longer matches.
+  clearDownloadFallback();
   if (!preserveSessionOverride) {
     APP_STATE.sessionRulesOverride = null;
     APP_STATE.sessionOverrideLabel = "";
   }
   if (!APP_STATE.files.length) {
-    APP_STATE.runError = "Upload one or more files—or load the built-in Focus-Group Notes sample—before clicking Run Analysis.";
+    APP_STATE.runError = "Upload one or more files before clicking Run Analysis.";
     APP_STATE.results = null;
     renderAll();
     return;
@@ -621,8 +670,6 @@ function renderSetupSection() {
           <label class="ed-file-input-label">Choose files (.docx, .xlsx, .csv, .txt, .vtt)<input type="file" id="file-input" multiple accept=".docx,.xlsx,.csv,.txt,.vtt,.srt,.md"></label>
           <span class="ed-sep">|</span>
           <span class="ed-hint" style="margin:0;">or drag &amp; drop here</span>
-          <span class="ed-sep">|</span>
-          <button type="button" class="ed-text-btn" id="btn-load-sample">Load Sample Focus-Group Notes (2 files)</button>
         </div>
         ${chipsHtml}
         <div class="ed-controls-row">
@@ -704,7 +751,7 @@ function renderThemesTab() {
     return `<div class="ed-notice rust" role="alert">${escHtml(APP_STATE.runError)}</div>`;
   }
   if (!APP_STATE.results) {
-    return `<div class="ed-notice"><strong>Ready to analyze.</strong> Upload your Word notes, transcripts, or Excel/CSV survey above—or click <strong>Load Sample Focus-Group Notes</strong>—and click <strong>Run Analysis</strong>.</div>`;
+    return `<div class="ed-notice"><strong>Ready to analyze.</strong> Upload your Word notes, transcripts, or Excel/CSV survey above, then click <strong>Run Analysis</strong>.</div>`;
   }
 
   const res = APP_STATE.results;
@@ -712,10 +759,6 @@ function renderThemesTab() {
   const themesFound = res.frequencies.filter(f => f.documents_reporting > 0).length;
   const matchedEntries = res.tagged_turns.filter(t => t.matched_domains && t.matched_domains.length > 0).length;
   const unmatchedEntries = res.participant_turns_analyzed - matchedEntries;
-
-  const sampleBanner = meta.isFixture
-    ? `<div class="ed-notice teal"><strong>Sample practice data active</strong> — Built-in focus-group notes are loaded for demonstration only and are not real study findings.</div>`
-    : "";
 
   const dirtyBanner = APP_STATE.dirty
     ? `<div class="ed-notice rust">Settings or files changed since the last run. Click <strong>Run Analysis</strong> to refresh results.</div>`
@@ -752,7 +795,7 @@ function renderThemesTab() {
   else if (APP_STATE.activeSubtab === "discover") bodyHtml = renderSubtabDiscover(res, meta);
   else if (APP_STATE.activeSubtab === "spotcheck") bodyHtml = renderSubtabSpotcheck(res, meta);
 
-  return sampleBanner + dirtyBanner + provenanceBanner + kwDrawer + kpiStrip + subtabs + bodyHtml;
+  return dirtyBanner + provenanceBanner + kwDrawer + kpiStrip + subtabs + bodyHtml;
 }
 
 function renderSubtabSummary(res, meta) {
@@ -835,7 +878,7 @@ function renderSubtabSummary(res, meta) {
     `<button type="button" class="ed-btn-download" id="btn-dl-xlsx">Download Theme Frequencies (.xlsx)</button>` +
     `<button type="button" class="ed-btn-download" id="btn-dl-csv">${escHtml(csvSpec.label)}</button>` +
     `<button type="button" class="ed-btn-download" id="btn-dl-svg">Download Chart (.svg)</button>` +
-    `</div>`;
+    `</div>` + downloadFallbackHtml();
 
   const exclDrawer = APP_STATE.excludedRows.length
     ? `<details class="ed-drawer"><summary>Excluded Questions &amp; Session Headers (${APP_STATE.excludedRows.length} items skipped — click to verify)</summary><div class="ed-drawer-body"><div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Source File</th><th class="num">Row</th><th>Reason</th><th>Skipped Text</th></tr></thead><tbody>` +
@@ -1096,7 +1139,7 @@ function renderSubtabSpotcheck(res, meta) {
     `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Review Priority</th><th>Theme</th><th>Matched</th><th>Full Word</th><th class="num">Matches</th><th>Why Flagged</th></tr></thead><tbody>` +
     Array.from(grouped.values()).map(g => `<tr><td>${escHtml(g.prio)}</td><td>${escHtml(g.domain_name)}</td><td>${escHtml(g.matched_span)}</td><td>${escHtml(g.full_word)}</td><td class="num">${g.count}</td><td>${escHtml(g.reason)}</td></tr>`).join("") +
     `</tbody></table></div>` +
-    `<div style="margin-bottom:18px;"><button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck">Download Spot-Check Report (.csv)</button></div>` +
+    `<div style="margin-bottom:18px;"><button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck">Download Spot-Check Report (.csv)</button>` + downloadFallbackHtml() + `</div>` +
     `<div style="padding-top:16px;border-top:2px solid var(--ui-navy);">` +
     `<h3 class="ed-h3" style="margin-top:0;">Exclude False Matches from a Theme</h3>` +
     `<div class="ed-inline-field" style="max-width:360px;"><label for="sc-domain">Theme to tighten</label><select id="sc-domain" class="ed-select">${flaggedDomains.map(([id, nm]) => `<option value="${escHtml(id)}" ${id === APP_STATE.spotcheckDomainId ? "selected" : ""}>${escHtml(nm)} (${escHtml(id)})</option>`).join("")}</select></div>` +
@@ -1148,14 +1191,14 @@ function renderExportsTab() {
     `<button type="button" class="ed-btn-download" id="btn-dl-csv-2">Download All Coded Evidence (.csv)</button>` +
     (showSeparateVerbatim ? `<button type="button" class="ed-btn-download" id="btn-dl-verbatim-2">${escHtml(csvSpec.label)}</button>` : "") +
     `<button type="button" class="ed-btn-secondary" id="btn-dl-yaml-2">Save Active Themes (.yaml)</button>` +
-    `</div>` +
+    `</div>` + downloadFallbackHtml() +
     ciSection +
     `<h2 class="ed-h2">Audit &amp; Reproducibility Files</h2>` +
     `<div class="ed-notice teal"><strong>Cryptographic Provenance Active:</strong> Every uploaded file and theme prevalence row is bound by a deterministic SHA-256 digest matching the ATLAS Python reference engine.</div>` +
     `<div class="ed-download-bar">` +
     `<button type="button" class="ed-btn-secondary" id="btn-dl-manifest">Download Provenance Manifest (.json)</button>` +
     `<button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck-2">Download Spot-Check Report (.csv)</button>` +
-    `</div>` +
+    `</div>` + downloadFallbackHtml() +
     `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Source File</th><th>SHA-256 Digest</th></tr></thead><tbody>` +
     Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:13.5px;">${escHtml(sha)}</td></tr>`).join("") +
     `</tbody></table></div>`;
@@ -1183,6 +1226,7 @@ function renderGuideTab() {
 
 function renderAll() {
   const root = document.getElementById("atlas-app");
+  retireStaleDownload();
   const statusText = APP_STATE.results
     ? (APP_STATE.dirty ? "Inputs changed — click Run Analysis" : `${APP_STATE.results.quotes.length} matches across ${APP_STATE.results.total_documents} ${APP_STATE.runMeta.groupMode ? "groups" : "units"}`)
     : `${APP_STATE.files.length} ${APP_STATE.files.length === 1 ? "file" : "files"} staged`;
@@ -1215,6 +1259,8 @@ function renderAll() {
     </footer>`;
 
   bindEvents();
+  // A re-render rebuilds the download-bar slots, so re-attach the last download link.
+  refreshDownloadFallback();
 }
 
 // ----------------------------------------------------------------------------
@@ -1250,7 +1296,6 @@ function bindEvents() {
   const wireBtn = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   wireBtn("btn-run", () => executeAnalysis(true));
   wireBtn("btn-reset-all", () => { resetApp(); renderAll(); });
-  wireBtn("btn-load-sample", () => loadSampleFocusGroupNotes());
 
   const fileInput = $("file-input");
   if (fileInput) {
@@ -1515,7 +1560,6 @@ function bindEvents() {
 // Expose deterministic testing/parity hook
 window.__ATLAS_API__ = {
   state: APP_STATE,
-  loadSampleFocusGroupNotes,
   executeAnalysis,
   inspectFileRecord,
   refreshTabularPreviewState,

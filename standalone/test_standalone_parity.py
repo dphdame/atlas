@@ -102,6 +102,11 @@ def run_parity_suite() -> None:
     assert not re.search(r"<script[^>]+src=|<link[^>]+href=['\"]https?://", html_text, re.I), "External script/CSS link found!"
     print("[ok] Zero external script/CSS references in HTML source")
 
+    assert "ATLAS_SAMPLE_FILES" not in html_text and 'id="btn-load-sample"' not in html_text, (
+        "Browser Edition must ship with zero built-in sample documents"
+    )
+    print("[ok] Zero built-in sample documents embedded (upload-only intake)")
+
     if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH") and Path.home().joinpath("code/playwright-browsers").exists(): os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(Path.home() / "code/playwright-browsers")
     external_reqs: list[str] = []
     console_errors: list[str] = []
@@ -138,7 +143,13 @@ def run_parity_suite() -> None:
             # -----------------------------------------------------------------
             # Test 1: Sample Focus-Group Notes — Core 10, Core 10 + Add-Ons 5, + Observations
             # -----------------------------------------------------------------
-            page.locator("#btn-load-sample").click()
+            # The page ships with zero built-in documents, so the sample fixtures are
+            # uploaded explicitly through the normal file input.
+            sample_treatment = ATLAS_REPO / "data" / "samples" / "software_test_gbi_group_treatment.docx"
+            sample_control = ATLAS_REPO / "data" / "samples" / "software_test_gbi_group_control.docx"
+            page.locator("#file-input").set_input_files([str(sample_treatment), str(sample_control)])
+            page.locator(".ed-chip", has_text="software_test_gbi_group_treatment.docx").wait_for(timeout=15000)
+            page.locator(".ed-chip", has_text="software_test_gbi_group_control.docx").wait_for(timeout=15000)
             page.locator("#btn-run").click()
             page.locator('[data-kpi="matches"]').wait_for(timeout=10000)
 
@@ -161,9 +172,14 @@ def run_parity_suite() -> None:
                 }}""")
                 py_m = py["manifest"]
                 br_m = br["manifest"]
+                # The browser records each uploaded Word file under its file name, while the
+                # Python reference walks the same fixtures at data/samples/<name>. Compare the
+                # SHA-256 digests keyed by basename so every file's hash is still checked exactly.
+                br_hashes = {Path(k).name: v for k, v in br_m["file_hashes"].items()}
+                py_hashes = {Path(k).name: v for k, v in py_m["file_hashes"].items()}
                 assert br_m["total_documents"] == py_m["total_documents"], f"{label}: total_documents mismatch"
                 assert br_m["participant_turns_analyzed"] == py_m["participant_turns_analyzed"], f"{label}: entries mismatch {br_m['participant_turns_analyzed']} != {py_m['participant_turns_analyzed']}"
-                assert br_m["file_hashes"] == py_m["file_hashes"], f"{label}: SHA-256 file_hashes mismatch!"
+                assert br_hashes == py_hashes, f"{label}: SHA-256 file_hashes mismatch!"
                 assert len(br["results"]["quotes"]) == len(py["res"]["quotes_df"]), f"{label}: quotes len mismatch"
                 assert len(br["results"]["audit_rows"]) == len(py["audit"]), f"{label}: spotcheck len mismatch ({len(br['results']['audit_rows'])} vs {len(py['audit'])})"
                 py_dom = {d["domain_id"]: d for d in py_m["domains"]}
@@ -242,7 +258,10 @@ def run_parity_suite() -> None:
             dl_docx.value.save_as(str(docx_out))
             d_obj = docx.Document(str(docx_out))
             d_txt = "\n".join(p.text for p in d_obj.paragraphs) + "\n" + "\n".join(c.text for t in d_obj.tables for r in t.rows for c in r.cells)
-            assert "SOFTWARE_TEST FIXTURE" in d_txt and "1. Summary at a Glance" in d_txt and "Technical and Audit Appendix" in d_txt and "Appendix D. Skipped Questions and Session Headers" in d_txt
+            # The Browser Edition ships no built-in fixtures, so the report must NOT print the
+            # practice-data notice; it still declares its corpus and section structure.
+            assert "ATLAS Qualitative Summary Report" in d_txt and "1. Summary at a Glance" in d_txt and "Technical and Audit Appendix" in d_txt and "Appendix D. Skipped Questions and Session Headers" in d_txt
+            assert "Practice Data Notice" not in d_txt, "Report claims built-in sample files that are no longer embedded"
             assert len(d_obj.inline_shapes) >= 1, "Expected embedded bar chart PNG in Browser Word report!"
             assert abs(d_obj.sections[0].left_margin.inches - 0.9) < 0.02
             assert "header_or_summary_table" not in d_txt, "Raw internal parser code leaked into report!"
@@ -255,6 +274,26 @@ def run_parity_suite() -> None:
             assert sum_counts == sorted(sum_counts, reverse=True), f"Theme Counts Breakdown not sorted descending: {sum_counts}"
             print("[ok] Browser-generated two-layer Word Summary Report (.docx) verified: embedded PNG chart, 0.9in margins, short labels, descending sort, Technical Appendix")
 
+            # Safari/Edge fallback: a visible direct link to the last download sits under the bar
+            fallback_links = page.locator(".ed-dl-fallback a")
+            assert fallback_links.count() >= 1, "Missing download fallback link under the download bar"
+            assert page.locator(".ed-dl-fallback").first.is_visible(), "Download fallback link is hidden"
+            fb_href = fallback_links.first.get_attribute("href")
+            fb_name = fallback_links.first.get_attribute("download")
+            assert fb_href.startswith("blob:") and fb_name == "atlas_summary_report.docx", (fb_href, fb_name)
+            with page.expect_download() as dl_fallback:
+                fallback_links.first.click()
+            assert dl_fallback.value.suggested_filename == "atlas_summary_report.docx"
+            print(f"[ok] Visible one-tap fallback link renders and re-downloads ({fb_name})")
+
+            # The blob URL is released after ~15s, so the fallback link must retire with it
+            # instead of offering a Save link that can no longer work.
+            page.wait_for_timeout(16000)
+            assert page.evaluate("() => window.__ATLAS_API__.state.lastDownload") is None, "lastDownload not cleared after blob URL expiry"
+            assert page.locator(".ed-dl-fallback a").count() == 0, "Stale Save link left after blob URL expiry"
+            assert not page.locator(".ed-dl-fallback").first.is_visible(), "Stale download fallback still visible after expiry"
+            print("[ok] Download fallback retires once its 15s blob URL expires (no dead Save link)")
+
             with page.expect_download() as dl_xlsx:
                 page.locator("#btn-dl-xlsx").click()
             xlsx_out = tmp / "br_freq.xlsx"
@@ -263,10 +302,25 @@ def run_parity_suite() -> None:
             assert wb_obj.sheetnames == ["Empirical Frequencies", "Coded Evidence", "Methodology & Audit"], wb_obj.sheetnames
             print("[ok] Browser-generated Excel workbook (.xlsx) opens cleanly in openpyxl with all 3 sheets")
 
+            # Changing an analysis setting after a download retires the previous export link,
+            # so it can never save a report from the state the analyst already moved on from.
+            page.locator("#chk-spelling").check()
+            assert page.locator(".ed-dl-fallback a").count() == 0, "Stale export link survived a settings change"
+            assert not page.locator(".ed-dl-fallback").first.is_visible(), "Stale export fallback still visible after a settings change"
+            page.locator("#chk-spelling").uncheck()
+            print("[ok] Download fallback retires as soon as analysis settings change")
+
             # -----------------------------------------------------------------
             # Test 2: Vertically Merged Continuation-Cell Structural-Row Guards
             # -----------------------------------------------------------------
+            # Downloading, then swapping the input files, must retire the previous export link.
+            with page.expect_download() as dl_pre_upload:
+                page.locator("#btn-dl-docx").click()
+            assert page.locator(".ed-dl-fallback a").count() == 1, "Expected a fallback link before the input change"
             page.locator("#file-input").set_input_files(str(merged_docx))
+            page.locator(".ed-chip", has_text="merged_guards.docx").wait_for(timeout=15000)
+            assert page.locator(".ed-dl-fallback a").count() == 0, "Stale export link survived a file upload"
+            print("[ok] Download fallback retires when the input files change")
             page.locator("#chk-obs").check()
             page.locator("#btn-run").click()
             py_parser = UniversalTranscriptParser(include_evidence_types=("key_point_paraphrase", "notable_quote_verbatim", "observation"))
