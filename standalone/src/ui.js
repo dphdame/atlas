@@ -925,13 +925,10 @@ function renderSubtabSummary(res, meta) {
       indSvg + `<h3 class="ed-h3">Theme Summary Table</h3>` + indTable;
   }
 
-  const csvSpec = getCsvDownloadSpec(res);
+  // One button: the archive carries every export this run can produce (Word report,
+  // Excel workbook, inventories, chart SVG, codebook, manifest, spot-check report).
   const dlBar = `<div class="ed-download-bar">` +
     `<button type="button" class="ed-btn-primary" id="btn-dl-zip">Download All Results (.zip)</button>` +
-    `<button type="button" class="ed-btn-download" id="btn-dl-docx">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-download" id="btn-dl-xlsx">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-download" id="btn-dl-csv">${escHtml(csvSpec.label)}</button>` +
-    `<button type="button" class="ed-btn-download" id="btn-dl-svg">Download Chart (.svg)</button>` +
     `</div>` + downloadFallbackHtml();
 
   const exclDrawer = APP_STATE.excludedRows.length
@@ -1235,25 +1232,15 @@ function renderExportsTab() {
       `</tbody></table></div>` + ciSvg;
   }
 
-  const csvSpec = getCsvDownloadSpec(res);
-  const showSeparateVerbatim = csvSpec.filename !== "coded_evidence_inventory.csv" && csvSpec.rows.length < res.quotes.length;
   return `<h2 class="ed-h2" style="margin-top:0;">Analyst Downloads</h2>` +
     `<p class="ed-hint" style="margin-top:0;">Generated directly inside your browser from the active run snapshot.</p>` +
     `<div class="ed-download-bar">` +
     `<button type="button" class="ed-btn-primary" id="btn-dl-zip-2">Download All Results (.zip)</button>` +
-    `<button type="button" class="ed-btn-download" id="btn-dl-docx-2">Download Full Report (.docx)</button>` +
-    `<button type="button" class="ed-btn-download" id="btn-dl-xlsx-2">Download Theme Frequencies (.xlsx)</button>` +
-    `<button type="button" class="ed-btn-download" id="btn-dl-csv-2">Download All Coded Evidence (.csv)</button>` +
-    (showSeparateVerbatim ? `<button type="button" class="ed-btn-download" id="btn-dl-verbatim-2">${escHtml(csvSpec.label)}</button>` : "") +
     `<button type="button" class="ed-btn-secondary" id="btn-dl-yaml-2">Save Active Themes (.yaml)</button>` +
     `</div>` + downloadFallbackHtml() +
     ciSection +
     `<h2 class="ed-h2">Audit &amp; Reproducibility Files</h2>` +
-    `<div class="ed-notice teal"><strong>Cryptographic Provenance Active:</strong> Every uploaded file and theme prevalence row is bound by a deterministic SHA-256 digest matching the ATLAS Python reference engine.</div>` +
-    `<div class="ed-download-bar">` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-manifest">Download Provenance Manifest (.json)</button>` +
-    `<button type="button" class="ed-btn-secondary" id="btn-dl-spotcheck-2">Download Spot-Check Report (.csv)</button>` +
-    `</div>` + downloadFallbackHtml() +
+    `<div class="ed-notice teal"><strong>Cryptographic Provenance Active:</strong> Every uploaded file and theme prevalence row is bound by a deterministic SHA-256 digest matching the ATLAS Python reference engine. The provenance manifest (<span style="font-family:monospace;">provenance_manifest.json</span>) and the spot-check report (<span style="font-family:monospace;">atlas_spot_check_report.csv</span>) ship inside the results bundle.</div>` +
     `<div class="ed-table-wrap"><table class="ed-table"><thead><tr><th>Source File</th><th>SHA-256 Digest</th></tr></thead><tbody>` +
     Object.entries(res.file_hashes).map(([sid, sha]) => `<tr><td>${escHtml(sid)}</td><td style="font-family:monospace;font-size:13.5px;">${escHtml(sha)}</td></tr>`).join("") +
     `</tbody></table></div>`;
@@ -1330,21 +1317,6 @@ function evidenceCsvText(res, rows) {
 function spotcheckCsvText(res) {
   const headers = ["risk_level","domain_id","domain_name","matched_span","full_word","extension_words","spelling_words","flag_codes","flag_reason","suggested_fix","speaker","source_id","line_number","text"];
   return rowsToCsv(headers, res.audit_rows);
-}
-
-function downloadChartSvg() {
-  const snap = captureRunSnapshot();
-  if (!snap) return;
-  const xml = snapshotChartXml(snap);
-  if (!xml) return;
-  triggerDownload(xml, "atlas_theme_chart.svg", "image/svg+xml;charset=utf-8");
-}
-
-function downloadEvidenceCsv(useTab1Spec) {
-  const res = APP_STATE.results;
-  if (!res) return;
-  const spec = useTab1Spec ? getCsvDownloadSpec(res) : { filename: "coded_evidence_inventory.csv", rows: res.quotes };
-  triggerDownload(evidenceCsvText(res, spec.rows), spec.filename, "text/csv;charset=utf-8");
 }
 
 function downloadSpotcheckCsv() {
@@ -1667,31 +1639,6 @@ function bindEvents() {
   }
 
   // Downloads
-  const runDownload = (fn, label) => async () => {
-    if (!APP_STATE.results) {
-      APP_STATE.runError = `Run Analysis before downloading the ${label}.`;
-      renderAll();
-      return;
-    }
-    try {
-      await fn();
-    } catch (err) {
-      APP_STATE.runError = `Could not generate the ${label}: ${err && err.message ? err.message : err}`;
-      renderAll();
-    }
-  };
-  const doDocx = runDownload(async () => {
-    const blob = await buildSummaryReportDocx(APP_STATE.results, APP_STATE.runMeta, APP_STATE.groupMatrix, APP_STATE.discovery, APP_STATE.discoveryOverlap, APP_STATE.excludedRows);
-    triggerDownload(blob, "atlas_summary_report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-  }, "Word report (.docx)");
-  const doXlsx = runDownload(async () => {
-    const blob = await buildFrequenciesXlsx(APP_STATE.results, APP_STATE.runMeta);
-    triggerDownload(blob, "atlas_theme_frequencies.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  }, "Excel workbook (.xlsx)");
-  const doManifest = () => {
-    const mf = buildProvenanceManifest(APP_STATE.results, APP_STATE.runMeta);
-    triggerDownload(JSON.stringify(mf, null, 2) + "\n", "provenance_manifest.json", "application/json;charset=utf-8");
-  };
   const doYaml = () => {
     const y = serializeCodebookYaml(getEffectiveRules(), "ATLAS Active Themes");
     triggerDownload(y, "atlas_active_codebook.yaml", "application/x-yaml;charset=utf-8");
@@ -1699,18 +1646,8 @@ function bindEvents() {
 
   wireBtn("btn-dl-zip", downloadResultsZip);
   wireBtn("btn-dl-zip-2", downloadResultsZip);
-  if ($("btn-dl-docx")) $("btn-dl-docx").onclick = doDocx;
-  if ($("btn-dl-docx-2")) $("btn-dl-docx-2").onclick = doDocx;
-  if ($("btn-dl-xlsx")) $("btn-dl-xlsx").onclick = doXlsx;
-  if ($("btn-dl-xlsx-2")) $("btn-dl-xlsx-2").onclick = doXlsx;
-  if ($("btn-dl-csv")) $("btn-dl-csv").onclick = () => downloadEvidenceCsv(true);
-  if ($("btn-dl-svg")) $("btn-dl-svg").onclick = downloadChartSvg;
-  if ($("btn-dl-csv-2")) $("btn-dl-csv-2").onclick = () => downloadEvidenceCsv(false);
-  if ($("btn-dl-verbatim-2")) $("btn-dl-verbatim-2").onclick = () => downloadEvidenceCsv(true);
   if ($("btn-dl-yaml-2")) $("btn-dl-yaml-2").onclick = doYaml;
-  if ($("btn-dl-manifest")) $("btn-dl-manifest").onclick = doManifest;
   if ($("btn-dl-spotcheck")) $("btn-dl-spotcheck").onclick = downloadSpotcheckCsv;
-  if ($("btn-dl-spotcheck-2")) $("btn-dl-spotcheck-2").onclick = downloadSpotcheckCsv;
 }
 
 // Expose deterministic testing/parity hook

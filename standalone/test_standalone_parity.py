@@ -89,6 +89,28 @@ def _make_multisheet_survey_xlsx(path: Path) -> None:
     wb.save(str(path))
 
 
+BUNDLE_NAME = "atlas_results_bundle.zip"
+
+
+def _download_results_bundle(page, selector: str, dest: Path) -> Path:
+    """Click a Download All Results (.zip) button, save the archive, and CRC-check it."""
+    with page.expect_download() as dl:
+        page.locator(selector).click()
+    assert dl.value.suggested_filename == BUNDLE_NAME, dl.value.suggested_filename
+    dl.value.save_as(str(dest))
+    with zipfile.ZipFile(dest) as zf:
+        assert zf.testzip() is None, f"{dest.name} failed its CRC check"
+    return dest
+
+
+def _bundle_member(bundle: Path, member: str) -> bytes:
+    """Read one named member out of a results bundle, failing loudly when it is absent."""
+    with zipfile.ZipFile(bundle) as zf:
+        names = set(zf.namelist())
+        assert member in names, f"{member} missing from {bundle.name} (has {sorted(names)})"
+        return zf.read(member)
+
+
 def run_parity_suite() -> None:
     assert HTML_PATH.is_file() and ASPX_PATH.is_file(), "Missing built standalone files"
     assert HTML_PATH.read_bytes() == ASPX_PATH.read_bytes(), ".html and .aspx must be byte-identical"
@@ -232,32 +254,26 @@ def run_parity_suite() -> None:
             assert reset_n == before_n
             print("[ok] Discover Unlisted Themes offline NMF + 1-click Add Theme + Reset works")
 
-            # Download real .docx, .xlsx, .csv (Direct Quotes only), and .svg chart and validate with Python!
+            # Tab 1 offers one primary button. Every export that used to sit beside it --
+            # the .docx report, .xlsx workbook, tab CSV spec, and .svg chart -- now travels
+            # inside the bundle. Download it once and verify each member with Python readers.
             page.locator('[data-subtab="summary"]').click()
-            assert page.locator("#btn-dl-csv").inner_text().strip() == "Download Direct Quotes (.csv)"
-            with page.expect_download() as dl_csv_notes:
-                page.locator("#btn-dl-csv").click()
-            csv_notes_out = tmp / "direct_quotes.csv"
-            dl_csv_notes.value.save_as(str(csv_notes_out))
-            with open(csv_notes_out, encoding="utf-8-sig", newline="") as fh:
-                dq_rows = list(csv.DictReader(fh))
+            assert page.locator("#btn-dl-zip").inner_text().strip() == "Download All Results (.zip)"
+            for removed_id in ("#btn-dl-docx", "#btn-dl-xlsx", "#btn-dl-csv", "#btn-dl-svg"):
+                assert page.locator(removed_id).count() == 0, f"Tab 1 must not offer {removed_id} beside the bundle"
+            tab1_bundle = _download_results_bundle(page, "#btn-dl-zip", tmp / "tab1_bundle.zip")
+            dq_rows = list(csv.DictReader(io.StringIO(_bundle_member(tab1_bundle, "direct_quotes_inventory.csv").decode("utf-8-sig"))))
             assert len(dq_rows) == 6 and all(r["evidence_type"] == "notable_quote_verbatim" for r in dq_rows), dq_rows
-            print("[ok] Notes Tab 1 'Download Direct Quotes (.csv)' exports strictly notable_quote_verbatim rows (6/6)")
+            print("[ok] Tab 1 ships one 'Download All Results (.zip)'; its direct_quotes_inventory.csv member holds strictly notable_quote_verbatim rows (6/6)")
 
-            with page.expect_download() as dl_svg:
-                page.locator("#btn-dl-svg").click()
-            svg_out = tmp / "atlas_theme_chart.svg"
-            dl_svg.value.save_as(str(svg_out))
-            svg_root = ET.fromstring(svg_out.read_text(encoding="utf-8"))
+            svg_root = ET.fromstring(_bundle_member(tab1_bundle, "atlas_theme_chart.svg").decode("utf-8"))
             assert svg_root.tag.endswith("svg")
             assert any(el.tag.endswith("title") and (el.text or "").strip() for el in svg_root)
             assert any(el.tag.endswith("desc") and (el.text or "").strip() for el in svg_root)
-            print("[ok] 1-click 'Download Chart (.svg)' exports valid WCAG-accessible SVG with <title> and <desc>")
+            print("[ok] Bundle member 'atlas_theme_chart.svg' is a valid WCAG-accessible SVG with <title> and <desc>")
 
-            with page.expect_download() as dl_docx:
-                page.locator("#btn-dl-docx").click()
             docx_out = tmp / "br_report.docx"
-            dl_docx.value.save_as(str(docx_out))
+            docx_out.write_bytes(_bundle_member(tab1_bundle, "atlas_summary_report.docx"))
             d_obj = docx.Document(str(docx_out))
             d_txt = "\n".join(p.text for p in d_obj.paragraphs) + "\n" + "\n".join(c.text for t in d_obj.tables for r in t.rows for c in r.cells)
             # The Browser Edition ships no built-in fixtures, so the report must NOT print the
@@ -282,10 +298,10 @@ def run_parity_suite() -> None:
             assert page.locator(".ed-dl-fallback").first.is_visible(), "Download fallback link is hidden"
             fb_href = fallback_links.first.get_attribute("href")
             fb_name = fallback_links.first.get_attribute("download")
-            assert fb_href.startswith("blob:") and fb_name == "atlas_summary_report.docx", (fb_href, fb_name)
+            assert fb_href.startswith("blob:") and fb_name == BUNDLE_NAME, (fb_href, fb_name)
             with page.expect_download() as dl_fallback:
                 fallback_links.first.click()
-            assert dl_fallback.value.suggested_filename == "atlas_summary_report.docx"
+            assert dl_fallback.value.suggested_filename == BUNDLE_NAME
             print(f"[ok] Visible one-tap fallback link renders and re-downloads ({fb_name})")
 
             # The blob URL is released after ~15s, so the fallback link must retire with it
@@ -296,13 +312,11 @@ def run_parity_suite() -> None:
             assert not page.locator(".ed-dl-fallback").first.is_visible(), "Stale download fallback still visible after expiry"
             print("[ok] Download fallback retires once its 15s blob URL expires (no dead Save link)")
 
-            with page.expect_download() as dl_xlsx:
-                page.locator("#btn-dl-xlsx").click()
             xlsx_out = tmp / "br_freq.xlsx"
-            dl_xlsx.value.save_as(str(xlsx_out))
+            xlsx_out.write_bytes(_bundle_member(tab1_bundle, "atlas_theme_frequencies.xlsx"))
             wb_obj = openpyxl.load_workbook(str(xlsx_out))
             assert wb_obj.sheetnames == ["Empirical Frequencies", "Coded Evidence", "Methodology & Audit"], wb_obj.sheetnames
-            print("[ok] Browser-generated Excel workbook (.xlsx) opens cleanly in openpyxl with all 3 sheets")
+            print("[ok] Bundle member 'atlas_theme_frequencies.xlsx' opens cleanly in openpyxl with all 3 sheets")
 
             # 1-click "Download All Results (.zip)" bundle: click the primary button, save the
             # archive, and unpack it with Python's own zipfile so the container is verified by
@@ -360,23 +374,35 @@ def run_parity_suite() -> None:
             # included, even though that tab never renders the chart into the DOM.
             page.locator('[data-tab="exports"]').click()
             page.locator("#btn-dl-zip-2").wait_for(timeout=5000)
-            with page.expect_download() as dl_zip_2:
-                page.locator("#btn-dl-zip-2").click()
-            assert dl_zip_2.value.suggested_filename == "atlas_results_bundle.zip", dl_zip_2.value.suggested_filename
-            zip2_out = tmp / "atlas_results_bundle_exports.zip"
-            dl_zip_2.value.save_as(str(zip2_out))
+            # The Analyst Downloads bar is the bundle plus the live-theme codebook. The
+            # provenance manifest and spot-check report live inside the bundle, so their
+            # separate buttons (and the whole Audit download bar) are gone.
+            assert page.locator("#btn-dl-yaml-2").inner_text().strip() == "Save Active Themes (.yaml)"
+            for removed_id in ("#btn-dl-docx-2", "#btn-dl-xlsx-2", "#btn-dl-csv-2", "#btn-dl-verbatim-2",
+                               "#btn-dl-manifest", "#btn-dl-spotcheck-2"):
+                assert page.locator(removed_id).count() == 0, f"Exports tab must not offer the redundant {removed_id}"
+            zip2_out = _download_results_bundle(page, "#btn-dl-zip-2", tmp / "atlas_results_bundle_exports.zip")
             with zipfile.ZipFile(zip2_out) as zf2:
                 names_tab2 = set(zf2.namelist())
-                assert zf2.testzip() is None, "Exports-tab bundle failed its CRC check"
                 assert "atlas_theme_chart.svg" in names_tab2, f"Exports-tab bundle omitted the chart: {sorted(names_tab2)}"
                 et2 = ET.fromstring(zf2.read("atlas_theme_chart.svg").decode("utf-8"))
                 assert et2.tag.endswith("svg") and et2.get("id") == "atlas-main-chart-svg", et2.tag
                 for member, payload in tab1_payloads.items():
                     assert zf2.read(member) == payload, f"{member} differs between the Themes-tab and Exports-tab bundles"
             assert names_tab2 == names, f"Tab 1 and Tab 2 bundles differ: {sorted(names_tab2 ^ names)}"
+            with page.expect_download() as dl_yaml:
+                page.locator("#btn-dl-yaml-2").click()
+            assert dl_yaml.value.suggested_filename == "atlas_active_codebook.yaml", dl_yaml.value.suggested_filename
+            yaml_out = tmp / "active_codebook.yaml"
+            dl_yaml.value.save_as(str(yaml_out))
+            live_codebook_ids = {d["id"] for d in yaml.safe_load(yaml_out.read_text(encoding="utf-8"))["domains"]}
+            bundled_codebook_ids = {d["id"] for d in yaml.safe_load(_bundle_member(zip2_out, "atlas_active_codebook.yaml").decode("utf-8"))["domains"]}
+            assert live_codebook_ids and live_codebook_ids == bundled_codebook_ids, (
+                f"Live .yaml download diverged from the bundled codebook: {sorted(live_codebook_ids ^ bundled_codebook_ids)}"
+            )
             page.locator('[data-tab="themes"]').click()
             page.locator("#btn-dl-zip").wait_for(timeout=5000)
-            print(f"[ok] Exports-tab 'Download All Results (.zip)' ships the identical {len(names_tab2)}-member archive, chart SVG included, with the Themes tab never rendered")
+            print(f"[ok] Exports-tab 'Download All Results (.zip)' ships the identical {len(names_tab2)}-member archive, chart SVG included, with the Themes tab never rendered; 'Save Active Themes (.yaml)' matches the bundled codebook ({len(live_codebook_ids)} themes)")
 
             # Editing theme selection after a run marks the page dirty but keeps the cached
             # results downloadable. The bundle's codebook must still describe the run it ships
@@ -429,8 +455,8 @@ def run_parity_suite() -> None:
             # Test 2: Vertically Merged Continuation-Cell Structural-Row Guards
             # -----------------------------------------------------------------
             # Downloading, then swapping the input files, must retire the previous export link.
-            with page.expect_download() as dl_pre_upload:
-                page.locator("#btn-dl-docx").click()
+            page.locator('[data-subtab="summary"]').click()
+            _download_results_bundle(page, "#btn-dl-zip", tmp / "pre_upload_bundle.zip")
             assert page.locator(".ed-dl-fallback a").count() == 1, "Expected a fallback link before the input change"
             page.locator("#file-input").set_input_files(str(merged_docx))
             page.locator(".ed-chip", has_text="merged_guards.docx").wait_for(timeout=15000)
@@ -478,21 +504,17 @@ def run_parity_suite() -> None:
             assert sorted(t["matched_span"].lower() for t in br_ex["typo_matches"]) == ["chldcare", "educacoin", "gorceries"]
             assert sorted(py_ex["typo_matches_df"]["matched_span"].str.lower().tolist()) == ["chldcare", "educacoin", "gorceries"]
             assert br_ex["quotes"][0].get("respondent_id") == "R01"
-            assert page.locator("#btn-dl-csv").inner_text().strip() == "Download Verbatim Entries (.csv)"
-            with page.expect_download() as dl_csv_ex:
-                page.locator("#btn-dl-csv").click()
-            csv_ex_out = tmp / "verbatim_entries.csv"
-            dl_csv_ex.value.save_as(str(csv_ex_out))
-            with open(csv_ex_out, encoding="utf-8-sig", newline="") as fh:
-                ex_rows = list(csv.DictReader(fh))
+            # The tab's own CSV spec ("Download Verbatim Entries (.csv)") has no separate
+            # button any more; it ships inside the bundle under its spec filename.
+            assert page.locator("#btn-dl-csv").count() == 0, "Tab 1 must not offer a standalone CSV button"
+            ex_bundle = _download_results_bundle(page, "#btn-dl-zip", tmp / "excel_bundle.zip")
+            ex_rows = list(csv.DictReader(io.StringIO(_bundle_member(ex_bundle, "verbatim_entries_inventory.csv").decode("utf-8-sig"))))
             assert len(ex_rows) == 3 and all(r["evidence_type"] == "verbatim_turn" for r in ex_rows), ex_rows
-            print("[ok] 100% Python-vs-Browser parity on multi-sheet Excel + DL=1 spelling tolerance + 'Download Verbatim Entries (.csv)' exact label/row parity")
+            print("[ok] 100% Python-vs-Browser parity on multi-sheet Excel + DL=1 spelling tolerance + bundle member 'verbatim_entries_inventory.csv' row parity")
 
             # Verify exported .xlsx preserves Respondent ID under per_row
-            with page.expect_download() as dl_ex_xlsx:
-                page.locator("#btn-dl-xlsx").click()
             ex_xlsx_out = tmp / "ex_per_row.xlsx"
-            dl_ex_xlsx.value.save_as(str(ex_xlsx_out))
+            ex_xlsx_out.write_bytes(_bundle_member(ex_bundle, "atlas_theme_frequencies.xlsx"))
             wb_ex = openpyxl.load_workbook(str(ex_xlsx_out))
             ev_sheet = wb_ex["Verbatim Quotes"]
             hdrs = [ev_sheet.cell(1, c).value for c in range(1, ev_sheet.max_column + 1)]
@@ -617,19 +639,16 @@ def run_parity_suite() -> None:
 
             # 5c. Printable Word summary discloses preview caps while Excel keeps all 220 rows
             page.locator('[data-subtab="summary"]').click()
-            with page.expect_download() as dl_lg_docx:
-                page.locator("#btn-dl-docx").click()
+            lg_bundle = _download_results_bundle(page, "#btn-dl-zip", tmp / "large_bundle.zip")
             lg_docx = tmp / "large_summary.docx"
-            dl_lg_docx.value.save_as(str(lg_docx))
+            lg_docx.write_bytes(_bundle_member(lg_bundle, "atlas_summary_report.docx"))
             lg_doc = docx.Document(str(lg_docx))
             lg_txt = "\n".join(p.text for p in lg_doc.paragraphs)
             assert "Showing the first 25 of 220 matches" in lg_txt
             assert "Showing the first 50 of 220 flagged matches" in lg_txt
 
-            with page.expect_download() as dl_lg_xlsx:
-                page.locator("#btn-dl-xlsx").click()
             lg_xlsx = tmp / "large_freq.xlsx"
-            dl_lg_xlsx.value.save_as(str(lg_xlsx))
+            lg_xlsx.write_bytes(_bundle_member(lg_bundle, "atlas_theme_frequencies.xlsx"))
             lg_wb = openpyxl.load_workbook(str(lg_xlsx))
             assert lg_wb["Verbatim Quotes"].max_row == 221, f"Expected 1 header + 220 rows in Excel, got {lg_wb['Verbatim Quotes'].max_row}"
             print("[ok] Large-corpus exports verified: printable Word discloses preview cap; Excel exports all 220 rows")
